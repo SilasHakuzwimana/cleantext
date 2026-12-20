@@ -3,7 +3,7 @@
 **Free online tools for text, writing and productivity.**
 Paste your text. Clean it. Format it. Copy or download it. No account required.
 
-CleanText is a fast, private website of text utilities. All text processing happens in the visitor's browser: text is never uploaded or stored. The site is static HTML, CSS and vanilla JavaScript, hosted for free on Cloudflare (live at <https://cleantext-tools.hakusilas.workers.dev>). The one server-side part is a small Cloudflare Worker endpoint that emails contact-form messages to the owner's Gmail inbox. The same code also deploys on Cloudflare Pages.
+CleanText is a fast, private website of text utilities. All text processing happens in the visitor's browser: text is never uploaded or stored. The site is static HTML, CSS and vanilla JavaScript, hosted for free on Cloudflare (live at <https://clean.texttools.workers.dev>). The one server-side part is a small Cloudflare Worker endpoint that emails contact-form messages to the owner's Gmail inbox. The same code also deploys on Cloudflare Pages.
 
 ## Features
 
@@ -86,7 +86,7 @@ Put new text logic in `clean.js` (or a new pure module) with unit tests, and kee
 See **[DEPLOYMENT.md](DEPLOYMENT.md)**: GitHub → Cloudflare Workers (or Pages), Gmail App Password, Cloudflare secrets, the live contact-form test, Search Console and monitoring.
 
 Two required settings:
-1. `siteUrl` in `site.config.json` (set to `https://cleantext-tools.hakusilas.workers.dev`).
+1. `siteUrl` in `site.config.json` (set to `https://clean.texttools.workers.dev`).
 2. The contact-form variables in Cloudflare (below).
 
 ## Contact form architecture

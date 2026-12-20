@@ -6,7 +6,7 @@ The project runs on **either** of Cloudflare's two free hosting products, with t
 
 | | Cloudflare **Workers** (current live site) | Cloudflare **Pages** |
 |---|---|---|
-| Address | `https://cleantext-tools.hakusilas.workers.dev` | `https://<project>.pages.dev` |
+| Address | `https://clean.texttools.workers.dev` | `https://<project>.pages.dev` |
 | Config used | `wrangler.jsonc` + `worker/index.js` | `functions/api/contact.js` |
 | Contact form | `/api/contact` runs the Worker; pages are static assets | `/api/contact` runs the Pages Function |
 
@@ -66,7 +66,7 @@ npm run dev                   # preview at http://localhost:8788 (contact form u
 
 1. Create a free account at <https://dash.cloudflare.com/sign-up>.
 2. **Workers & Pages → Create → Import a repository** (Connect to Git). Authorise GitHub and choose the repository.
-3. **Project name** must be `cleantext-tools`, the same as `"name"` in `wrangler.jsonc`. If you choose another name, change it in that file too. The address becomes `https://cleantext-tools.<your-account>.workers.dev`.
+3. **Worker name** must be `clean`, the same as `"name"` in `wrangler.jsonc`. If you choose another name, change it in that file too. The address becomes `https://clean.<your-account-subdomain>.workers.dev` (live: `https://clean.texttools.workers.dev`).
 4. Build settings (Worker → **Settings → Build**):
    | Setting | Value |
    |---|---|
@@ -92,7 +92,7 @@ npm run dev                   # preview at http://localhost:8788 (contact form u
 
 1. Open `site.config.json` and set `siteUrl` to the address from step 3, **without** a trailing slash. It is already set for the live Worker:
    ```json
-   "siteUrl": "https://cleantext-tools.hakusilas.workers.dev"
+   "siteUrl": "https://clean.texttools.workers.dev"
    ```
 2. Run `node scripts/build.mjs && node scripts/check.mjs`. It must end with **All checks passed.**
 3. Commit and push (`git commit -am "Set site URL" && git push`). Cloudflare redeploys automatically.
@@ -142,7 +142,7 @@ Optional extra protection: create a KV namespace (**Storage & Databases → KV �
 
 Direct Gmail SMTP from Cloudflare has been **tested locally in Cloudflare's own runtime** (workerd), and works up to Gmail's sign-in step (see TESTING.md). Whether Cloudflare's **production** network lets your Function reach `smtp.gmail.com` can only be confirmed on the live site:
 
-1. Open `https://cleantext-tools.hakusilas.workers.dev/contact/` (or your Pages address), fill in the form with your own details, wait a few seconds and press **Send message**.
+1. Open `https://clean.texttools.workers.dev/contact/` (or your Pages address), fill in the form with your own details, wait a few seconds and press **Send message**.
 2. **Expected:** "Thank you! Your message has been sent." The email arrives in `CONTACT_EMAIL` within a minute. Check the spam folder the first time, and mark it *Not spam*.
 3. If you see "could not be sent right now":
    - Read the logs. Workers: your Worker → **Observability → Logs** (or **Logs → Begin log stream**). Pages: project → **Functions → Real-time logs**. Send the form again and find the line starting with `contact:`:
@@ -178,7 +178,7 @@ This uses Google's **MailApp** service from your Google account instead of SMTP.
 
 `*.workers.dev` and `*.pages.dev` addresses cannot use a *Domain* property (that needs DNS access). Use a **URL-prefix** property:
 
-1. <https://search.google.com/search-console> → **Add property → URL prefix** → `https://cleantext-tools.hakusilas.workers.dev/`.
+1. <https://search.google.com/search-console> → **Add property → URL prefix** → `https://clean.texttools.workers.dev/`.
 2. Choose **HTML tag** verification. Copy only the `content="…"` value.
 3. Put it in `site.config.json` as `"googleSiteVerification": "…"`, then push. The tag is added to the home page only.
 4. Click **Verify**.

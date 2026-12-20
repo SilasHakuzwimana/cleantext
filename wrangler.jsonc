@@ -3,7 +3,7 @@
 // which reads this file. "name" must match the Worker's name in the dashboard.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "cleantext-tools",
+  "name": "clean",
   "main": "worker/index.js",
   "compatibility_date": "2025-09-01",
   "assets": {
