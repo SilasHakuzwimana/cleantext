@@ -2,7 +2,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import * as PDFLib from "../src/vendor/pdf-lib/pdf-lib.esm.min.js";
-import { parsePageRanges, mergePdfs, extractPages, splitEvery, organizePdf, imagesToPdf, pageItemsToText, joinPages, outName, loadPdf, PdfToolError } from "../src/assets/pdf-core.js";
+import { parsePageRanges, mergePdfs, extractPages, splitEvery, organizePdf, imagesToPdf, pageItemsToText, joinPages, outName, loadPdf, PdfToolError,
+  pageView, displayToPdf, isWinAnsi, applyEdits, pagesFromImages, TEXT_LAYOUT } from "../src/assets/pdf-core.js";
+import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
+
+// pdf.js 6 closes a document through its loading task.
+async function openJs(bytes) {
+  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), verbosity: 0, isEvalSupported: false, useWasm: false });
+  const doc = await task.promise;
+  doc.close = () => task.destroy();
+  return doc;
+}
 
 /** A PDF whose page i is (100+i) points wide, so order can be checked from the sizes. */
 async function makePdf(n, offset = 0) {
@@ -89,4 +99,84 @@ test("output file names are safe", () => {
   assert.equal(outName('a/b:c*?"<>|.pdf', "pages-1-3"), "a_b_c_.pdf".replace(".pdf", "-pages-1-3.pdf"));
   assert.equal(outName("", "", "txt"), "document.txt");
   assert.equal(outName("photo.jpeg", "", "pdf"), "photo.pdf");
+});
+
+/** One page per rotation, with an offset crop box, to check every coordinate case. */
+async function rotatedPdf() {
+  const d = await PDFLib.PDFDocument.create();
+  for (const r of [0, 90, 180, 270]) {
+    const p = d.addPage([400, 600]);
+    p.setCropBox(20, 30, 300, 500);
+    p.setRotation(PDFLib.degrees(r));
+  }
+  return d.save();
+}
+
+test("displayToPdf matches pdf.js's own page transform for 0/90/180/270° and offset crop boxes", async () => {
+  const bytes = await rotatedPdf();
+  const lib = await PDFLib.PDFDocument.load(bytes);
+  const js = await openJs(bytes);
+  for (let i = 0; i < 4; i++) {
+    const v = pageView(lib.getPage(i));
+    const vp = (await js.getPage(i + 1)).getViewport({ scale: 1 });
+    assert.equal(Math.round(vp.width), v.Dw, `page ${i + 1} width`);
+    assert.equal(Math.round(vp.height), v.Dh, `page ${i + 1} height`);
+    for (const [dx, dy] of [[0, 0], [10, 25], [v.Dw, v.Dh], [123.5, 77]]) {
+      const [ex, ey] = vp.convertToPdfPoint(dx, dy);
+      const got = displayToPdf(dx, dy, v);
+      assert.ok(Math.abs(got.x - ex) < 1e-6 && Math.abs(got.y - ey) < 1e-6, `rotation ${v.rotate}: (${dx},${dy}) → (${got.x},${got.y}), expected (${ex},${ey})`);
+    }
+  }
+  await js.close();
+});
+
+test("applyEdits puts upright text where it was placed, on every rotation", async () => {
+  const bytes = await rotatedPdf();
+  const items = [0, 1, 2, 3].map((page) => ({ type: "text", page, x: 40, y: 60, size: 20, color: "#000000", text: `Hello ${page}` }));
+  const out = await applyEdits(PDFLib, bytes, items, "t.pdf");
+  const js = await openJs(out);
+  for (let i = 0; i < 4; i++) {
+    const page = await js.getPage(i + 1);
+    const vp = page.getViewport({ scale: 1 });
+    const item = (await page.getTextContent()).items.find((t) => t.str === `Hello ${i}`);
+    assert.ok(item, `text on page ${i + 1}`);
+    const [x, y] = vp.convertToViewportPoint(item.transform[4], item.transform[5]);
+    assert.ok(Math.abs(x - 40) < 0.01 && Math.abs(y - (60 + TEXT_LAYOUT.baseline * 20)) < 0.01, `page ${i + 1}: baseline at (${x},${y})`);
+    // upright as displayed: the text direction, after the page rotation, points right
+    const [a, b] = item.transform;
+    const t = vp.transform; // includes the page rotation
+    const dirX = t[0] * a + t[2] * b;
+    const dirY = t[1] * a + t[3] * b;
+    assert.ok(dirX > 0 && Math.abs(dirY) < 1e-6, `page ${i + 1}: text reads left to right`);
+  }
+  await js.close();
+});
+
+test("applyEdits: multi-line text, images, white-out and highlight; errors for bad input", async () => {
+  const bytes = await makePdf(2);
+  const out = await applyEdits(PDFLib, bytes, [
+    { type: "text", page: 0, x: 5, y: 5, size: 10, color: "#1d4ed8", text: "Line one\nLigne deux – été" },
+    { type: "image", page: 1, x: 10, y: 10, w: 40, h: 20, bytes: PNG_1x1, format: "png" },
+    { type: "image", page: 0, x: 10, y: 100, w: 40, h: 20, bytes: PNG_1x1, format: "png" },
+    { type: "whiteout", page: 0, x: 0, y: 0, w: 50, h: 50 },
+    { type: "highlight", page: 1, x: 0, y: 0, w: 50, h: 10 },
+  ], "e.pdf");
+  const js = await openJs(out);
+  const strs = (await (await js.getPage(1)).getTextContent()).items.map((t) => t.str).filter(Boolean);
+  assert.deepEqual(strs, ["Line one", "Ligne deux – été"]);
+  await js.close();
+  assert.equal((await PDFLib.PDFDocument.load(out)).getPageCount(), 2, "page count unchanged");
+  await assert.rejects(applyEdits(PDFLib, bytes, [{ type: "text", page: 0, x: 0, y: 0, size: 10, text: "你好" }], "x"), (e) => e.code === "charset");
+  await assert.rejects(applyEdits(PDFLib, bytes, [{ type: "whiteout", page: 5, x: 0, y: 0, w: 1, h: 1 }], "x"), (e) => e.code === "page");
+});
+
+test("isWinAnsi: Latin text yes, other scripts and symbols no", () => {
+  assert.ok(isWinAnsi("Façade – “quoted” € 100\nnext line"));
+  for (const s of ["你好", "Привет", "✓", "😀", "\t"]) assert.equal(isWinAnsi(s), false, s);
+});
+
+test("pagesFromImages builds one page per picture at the given size", async () => {
+  const out = await pagesFromImages(PDFLib, [{ bytes: PNG_1x1, format: "png", Dw: 300, Dh: 500 }, { bytes: PNG_1x1, format: "png", Dw: 500, Dh: 300 }]);
+  const d = await PDFLib.PDFDocument.load(out);
+  assert.deepEqual(d.getPages().map((p) => [Math.round(p.getWidth()), Math.round(p.getHeight())]), [[300, 500], [500, 300]]);
 });

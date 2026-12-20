@@ -25,7 +25,7 @@ if (!CHROME) throw new Error("Chrome not found. Set CHROME_PATH.");
 
 const TOOL_PAGES = ["/", "/remove-extra-spaces/", "/remove-line-breaks/", "/remove-duplicate-lines/",
   "/remove-special-characters/", "/clean-pdf-text/", "/uppercase-converter/"];
-const PDF_PAGES = ["/pdf-to-text/", "/merge-pdf/", "/split-pdf/", "/organize-pdf/", "/images-to-pdf/"];
+const PDF_PAGES = ["/pdf-to-text/", "/merge-pdf/", "/split-pdf/", "/organize-pdf/", "/images-to-pdf/", "/sign-pdf/", "/edit-pdf/"];
 const PAGES = [...TOOL_PAGES, "/word-counter/", "/pdf-tools/", ...PDF_PAGES, "/about/", "/privacy/", "/contact/", "/terms/", "/affiliate-disclosure/"];
 
 let passed = 0;
@@ -696,6 +696,162 @@ try {
       await page.close();
     });
 
+    /** Draw a PDF (bytes) with the site's own pdf.js and return the colour at each [fx, fy] (fractions of the page). */
+    async function samplePdf(page, bytes, pageNo, points) {
+      return page.evaluate(async (b64, n, pts) => {
+        const pdfjs = await import("/vendor/pdfjs/pdf.min.mjs");
+        pdfjs.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs/pdf.worker.min.mjs";
+        const data = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const task = pdfjs.getDocument({ data, useWasm: false, isEvalSupported: false, verbosity: 0, standardFontDataUrl: "/vendor/pdfjs/standard_fonts/" });
+        const doc = await task.promise;
+        const pg = await doc.getPage(n);
+        const vp = pg.getViewport({ scale: 1 });
+        const c = document.createElement("canvas");
+        c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        await pg.render({ canvas: c, viewport: vp }).promise;
+        const g = c.getContext("2d");
+        const out = pts.map(([fx, fy]) => [...g.getImageData(Math.round(fx * c.width), Math.round(fy * c.height), 1, 1).data.slice(0, 3)]);
+        const text = (await pg.getTextContent()).items.map((t) => t.str).join("|");
+        await task.destroy();
+        return { colours: out, text };
+      }, Buffer.from(bytes).toString("base64"), pageNo, points);
+    }
+    const boxOf = (page, sel) => page.$eval(sel, (el) => ({ l: parseFloat(el.style.left) / 100, t: parseFloat(el.style.top) / 100, w: parseFloat(el.style.width) / 100, h: parseFloat(el.style.height) / 100 }));
+
+    // A black page rotated 90°: the hardest case for placing things where the user sees them.
+    const blackRotated = join(fx, "rotated.pdf");
+    {
+      const d = await PDFLib.PDFDocument.create();
+      const p = d.addPage([400, 600]);
+      p.drawRectangle({ x: 0, y: 0, width: 400, height: 600, color: PDFLib.rgb(0, 0, 0) });
+      p.setRotation(PDFLib.degrees(90));
+      d.addPage([400, 600]);
+      writeFileSync(blackRotated, await d.save());
+    }
+
+    await check("Sign PDF: draw a signature, add the date, drag, save; signature and date are in the PDF", async () => {
+      const { page, errors, requests } = await open("/sign-pdf/");
+      const dir = await downloadsTo(page);
+      await (await page.$("#fileInput")).uploadFile(pdf3);
+      await page.waitForFunction(() => document.querySelectorAll(".ed-page").length === 3, { timeout: 20000 });
+      await page.waitForFunction(() => document.querySelector(".ed-page canvas").width > 0, { timeout: 20000 });
+      assert.match(await status(page), /three\.pdf is open \(3 pages\)/);
+      await page.click('[data-add="signature"]');
+      await page.waitForSelector("#sigDialog[open]");
+      const pad = await (await page.$("#sigPad")).boundingBox();
+      await page.mouse.move(pad.x + 30, pad.y + 100);
+      await page.mouse.down();
+      for (let i = 1; i <= 20; i++) await page.mouse.move(pad.x + 30 + i * 12, pad.y + 100 + Math.sin(i / 2) * 30);
+      await page.mouse.up();
+      await page.click("#sigUse");
+      await page.waitForSelector(".ed-item.ed-signature img");
+      assert.equal(await page.$eval("#sigDialog", (d) => d.open), false, "dialog closed");
+      // drag the signature 60 px right and 40 px down
+      const before = await boxOf(page, ".ed-signature");
+      const b = await (await page.$(".ed-signature")).boundingBox();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.width / 2 + 60, b.y + b.height / 2 + 40, { steps: 5 });
+      await page.mouse.up();
+      const after = await boxOf(page, ".ed-signature");
+      assert.ok(after.l > before.l && after.t > before.t, "signature moved");
+      await page.click('[data-add="date"]');
+      await page.waitForSelector(".ed-date");
+      await page.click("#runBtn");
+      await waitIdle(page);
+      const bytes = await waitFile(dir, "three-signed.pdf");
+      assert.ok(Buffer.from(bytes).includes("/Subtype /Image"), "signature image embedded");
+      const year = String(new Date().getFullYear());
+      const { text: t1 } = await samplePdf(page, bytes, 1, []);
+      assert.ok(t1.includes(year), `date text on page 1: ${t1}`);
+      assert.equal((await PDFLib.PDFDocument.load(bytes)).getPageCount(), 3);
+      assert.ok(requests.every((u) => u.startsWith(BASE) || u.startsWith("blob:") || u.startsWith("data:")), "no third-party requests");
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+
+    await check("Edit PDF: white-out on a 90°-rotated page lands exactly where it was shown", async () => {
+      const { page, errors } = await open("/edit-pdf/");
+      const dir = await downloadsTo(page);
+      await (await page.$("#fileInput")).uploadFile(blackRotated);
+      await page.waitForFunction(() => document.querySelectorAll(".ed-page").length === 2, { timeout: 20000 });
+      const ratio = await page.$eval(".ed-page", (el) => el.style.aspectRatio);
+      assert.match(ratio, /^600 \/ 400$/, "rotated page shown landscape");
+      await page.select("#edPage", "0");
+      await page.click('[data-add="whiteout"]');
+      await page.waitForSelector(".ed-whiteout");
+      const box = await boxOf(page, ".ed-whiteout");
+      await page.click("#runBtn");
+      await waitIdle(page);
+      const bytes = await waitFile(dir, "rotated-edited.pdf");
+      const inside = [box.l + box.w / 2, box.t + box.h / 2];
+      const corner = [box.l + box.w * 0.05, box.t + box.h * 0.1];
+      const outside = [box.l + box.w / 2, Math.max(0.02, box.t - 0.05)];
+      const left = [Math.max(0.01, box.l - 0.03), box.t + box.h / 2];
+      const { colours } = await samplePdf(page, bytes, 1, [inside, corner, outside, left]);
+      assert.deepEqual(colours[0], [255, 255, 255], "centre of the box is white");
+      assert.deepEqual(colours[1], [255, 255, 255], "near its corner is white");
+      assert.deepEqual(colours[2], [0, 0, 0], "above the box is still black");
+      assert.deepEqual(colours[3], [0, 0, 0], "left of the box is still black");
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+
+    await check("Edit PDF: text (Latin as real text, Chinese as picture), keyboard move/delete, flatten", async () => {
+      const { page, errors } = await open("/edit-pdf/");
+      const dir = await downloadsTo(page);
+      await (await page.$("#fileInput")).uploadFile(pdf2);
+      await page.waitForFunction(() => document.querySelectorAll(".ed-page").length === 2, { timeout: 20000 });
+      await page.click('[data-add="text"]');
+      await page.waitForSelector(".ed-item.ed-text");
+      assert.equal(await page.evaluate(() => document.activeElement.id), "edText", "text box focused for typing");
+      await page.$eval("#edText", (el) => { el.value = "Signed <b>by</b> Zoë"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+      assert.equal(await page.$eval(".ed-text .ed-text, .ed-item.ed-text .ed-text", (el) => el.innerHTML), "Signed &lt;b&gt;by&lt;/b&gt; Zoë", "shown as text, not HTML");
+      // keyboard: focus, move right 10 points, grow
+      await page.focus(".ed-item.ed-text");
+      const l0 = await page.$eval(".ed-item.ed-text", (el) => parseFloat(el.style.left));
+      await page.keyboard.down("Shift"); await page.keyboard.press("ArrowRight"); await page.keyboard.up("Shift");
+      assert.ok(await page.$eval(".ed-item.ed-text", (el) => parseFloat(el.style.left)) > l0, "arrow key moves");
+      await page.keyboard.press("+");
+      assert.equal(await page.$eval("#edSize", (s) => s.value), "16", "+ steps to the next listed size")
+      // a second text in Chinese, then remove a check mark with the keyboard
+      await page.click('[data-add="text"]');
+      await page.$eval("#edText", (el) => { el.value = "你好"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+      await page.click('[data-add="check"]');
+      await page.waitForSelector(".ed-check");
+      await page.focus(".ed-check");
+      await page.keyboard.press("Delete");
+      assert.equal(await page.$(".ed-check"), null, "Delete key removes the item");
+      await page.click('[data-add="highlight"]');
+      await page.click("#runBtn");
+      await waitIdle(page);
+      const bytes = await waitFile(dir, "two-edited.pdf");
+      const { text } = await samplePdf(page, bytes, 1, []);
+      assert.ok(text.includes("Signed <b>by</b> Zoë"), `Latin text is real text: ${text}`);
+      assert.ok(!text.includes("你好"), "Chinese saved as a picture");
+      assert.ok(Buffer.from(bytes).includes("/Subtype /Image"), "picture embedded");
+      // flatten: the same edits, saved as page pictures, contain no text at all
+      await page.click("#edFlatten");
+      await page.click("#runBtn");
+      await waitIdle(page);
+      await new Promise((r) => setTimeout(r, 300));
+      const flat = readFileSync(join(dir, readdirSync(dir).filter((f) => f.startsWith("two-edited")).sort().pop()));
+      const { text: flatText } = await samplePdf(page, flat, 1, []);
+      assert.equal(flatText.replace(/\|/g, ""), "", "flattened PDF has no selectable text");
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+
+    await check("Edit PDF: password-protected PDF gives a clear message", async () => {
+      const { page, errors } = await open("/edit-pdf/");
+      await (await page.$("#fileInput")).uploadFile(locked);
+      await waitIdle(page);
+      await page.waitForFunction(() => /password-protected/.test(document.getElementById("pdfStatus").textContent), { timeout: 15000 });
+      assert.equal(await page.$$eval(".ed-page", (x) => x.length), 0);
+      assert.deepEqual(errors.filter((e) => !/password/i.test(e)), []);
+      await page.close();
+    });
+
     await check("Images to PDF: PNG and JPEG become one page each", async () => {
       const { page, errors } = await open("/images-to-pdf/");
       const dir = await downloadsTo(page);
@@ -713,6 +869,40 @@ try {
       await page.close();
     });
   }
+
+  /* ---------- theme and footer ---------- */
+  await check("theme switch: system → light → dark, remembered on the next page, dark colours applied", async () => {
+    const { page, errors } = await open("/");
+    const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    assert.equal(await page.$eval("#themeBtn", (b) => b.dataset.mode), "system");
+    await page.click("#themeBtn");
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
+    await page.click("#themeBtn");
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
+    assert.equal(await bg(), "rgb(11, 17, 32)");
+    assert.match(await page.$eval("#themeBtn", (b) => b.getAttribute("aria-label")), /dark/i);
+    await page.goto(BASE + "/word-counter/", { waitUntil: "networkidle0" });
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark", "remembered");
+    assert.equal(await bg(), "rgb(11, 17, 32)");
+    await page.click("#themeBtn");
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), undefined, "back to system");
+    assert.equal(await page.evaluate(() => localStorage.getItem("ct-theme")), null, "nothing stored for system");
+    // a dark device with no saved choice gets dark colours automatically
+    await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "dark" }]);
+    assert.equal(await bg(), "rgb(11, 17, 32)");
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+
+  await check("footer credits Solertia Novarum Ltd with a link to its products on every page", async () => {
+    for (const path of ["/", "/sign-pdf/", "/privacy/"]) {
+      const { page } = await open(path);
+      const links = await page.$$eval(".footer-company a", (as) => as.map((a) => [a.textContent, a.href, a.rel]));
+      assert.deepEqual(links[0], ["Solertia Novarum Ltd", "https://solertianovarum.vercel.app/", "noopener"]);
+      assert.equal(links[1][1], "https://solertianovarum.vercel.app/products");
+      await page.close();
+    }
+  });
 
   /* ---------- links ---------- */
   await check("all internal links on all pages resolve (no 404s)", async () => {

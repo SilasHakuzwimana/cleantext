@@ -2,6 +2,17 @@
 
 All notable changes to CleanText. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Sign PDF** (`/sign-pdf/`): draw, type or upload a signature (white background removed), add the date or a check mark, drag and resize, save.
+- **Edit PDF** (`/edit-pdf/`): add text, images, signatures, highlights, white-out, dates and check marks. Optional "flatten" saves pages as pictures so content under white-out is really removed. Text in scripts the standard PDF font cannot show is added as a picture.
+- Light and dark themes: follows the device, or switch with the header button (choice remembered on the device only).
+- Footer credit: CleanText is a product of Solertia Novarum Ltd, with a link to the company's products; the company is named on the About and Terms pages and as publisher in structured data.
+
+### Fixed
+- The footer's fourth column wrapped onto its own row on wide screens.
+
 ## [1.1.0] – 2026-12-20
 
 ### Added

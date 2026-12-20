@@ -13,7 +13,7 @@
  *   {{TOOL}}           the text-cleaning tool, using the page's "preset"
  *   {{COUNTER}}        the live word counter
  *   {{CONTACT_FORM}}   the contact form (posts to /api/contact, a Pages Function)
- *   {{PDF_TOOL:name}}  a PDF tool: text | merge | split | organize | images
+ *   {{PDF_TOOL:name}}  a PDF tool: text | merge | split | organize | images | sign | edit
  *   {{AD_SLOT}}        an optional ad area: rendered only when ads.enabled is true
  *   {{RELATED}}        links to the other tools
  *   {{SITE_URL}}       the site URL from site.config.json
@@ -35,10 +35,11 @@ const SITE_URL = String(config.siteUrl || "").replace(/\/+$/, "");
 const SITE_NAME = config.siteName || "CleanText";
 const GSC_TOKEN = config.googleSiteVerification || "";
 const ADS = { enabled: false, ...(config.ads || {}) };
+const COMPANY = { name: "Solertia Novarum Ltd", url: "https://solertianovarum.vercel.app/", products: "https://solertianovarum.vercel.app/products", ...(config.company || {}) };
 if (!/^https:\/\/[^/]+$/.test(SITE_URL)) throw new Error(`site.config.json: siteUrl must look like https://your-project.pages.dev (got "${SITE_URL}")`);
 
 // Cache-busting version: changes automatically whenever an asset changes.
-const ASSET_FILES = ["app.js", "clean.js", "export.js", "counter.js", "contact.js", "pdf-core.js", "pdf-tools.js", "style.css"];
+const ASSET_FILES = ["app.js", "clean.js", "export.js", "counter.js", "contact.js", "pdf-core.js", "pdf-tools.js", "pdf-editor.js", "i18n.js", "theme.js", "style.css"];
 const ASSET_VERSION = createHash("sha256")
   .update(ASSET_FILES.map((f) => readFileSync(join(SRC, "assets", f), "utf8")).join("\0"))
   .digest("hex").slice(0, 10);
@@ -298,6 +299,77 @@ function renderContactForm() {
 }
 
 /* ---------- PDF tools ---------- */
+/* Sign & edit: shared editor markup. `adds` lists the toolbar buttons in order. */
+const ED_BUTTONS = {
+  signature: ["✍", "Signature"], text: ["T", "Text"], date: ["▦", "Date"], check: ["✓", "Check mark"],
+  image: ["▣", "Image"], whiteout: ["▭", "White-out"], highlight: ["▬", "Highlight"],
+};
+function editorMarkup(adds) {
+  const sizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48].map((n) => `<option value="${n}"${n === 14 ? " selected" : ""}>${n} pt</option>`).join("");
+  return `
+      <div class="ed-bar">
+        <div class="ed-toolbar" id="edToolbar" role="toolbar" aria-label="Add to the PDF">
+          <span class="ed-page-pick" id="edPageWrap"><label for="edPage">Add to page</label> <select id="edPage"></select></span>
+          ${adds.map((a, i) => `<button type="button" class="btn ${i === 0 ? "btn-accent" : "btn-secondary"} btn-sm" data-add="${a}"><span class="ed-ico" aria-hidden="true">${ED_BUTTONS[a][0]}</span> ${ED_BUTTONS[a][1]}</button>`).join("\n          ")}
+          <input type="file" id="edImageInput" accept="image/*" class="visually-hidden" tabindex="-1" aria-hidden="true">
+        </div>
+        <div class="ed-props" id="edProps" hidden>
+          <p class="ed-props-title" id="edPropsTitle"></p>
+          <div class="ed-text-fields" id="edTextFields">
+            <div class="field ed-text-field"><label for="edText">Text</label><textarea id="edText" rows="2" spellcheck="true"></textarea></div>
+            <div class="field"><label for="edSize">Size</label><select id="edSize">${sizes}</select></div>
+            <div class="field"><label for="edColor">Colour</label><select id="edColor"><option value="#000000">Black</option><option value="#1d3fbf">Blue</option><option value="#b91c1c">Red</option></select></div>
+          </div>
+          <div class="ed-props-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="edDelete">Delete</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="edDone">Done</button>
+          </div>
+        </div>
+      </div>
+      <div class="ed-pages" id="edPages"></div>
+      <div class="opt ed-flatten">
+        <input type="checkbox" id="edFlatten" aria-describedby="edFlatten-hint">
+        <label for="edFlatten">Flatten pages into images</label>
+        <p class="hint" id="edFlatten-hint">Makes the additions part of the page and removes anything hidden under white-out. Text can no longer be selected or searched, and the file gets larger.</p>
+      </div>
+      <dialog class="sig-dialog" id="sigDialog" aria-labelledby="sigTitle">
+        <h2 id="sigTitle">Create your signature</h2>
+        <fieldset class="sig-modes">
+          <legend class="visually-hidden">How to create it</legend>
+          <label class="radio"><input type="radio" name="sigMode" value="draw" checked> <span>Draw</span></label>
+          <label class="radio"><input type="radio" name="sigMode" value="type"> <span>Type</span></label>
+          <label class="radio"><input type="radio" name="sigMode" value="upload"> <span>Upload a picture</span></label>
+        </fieldset>
+        <div data-sig-panel="draw">
+          <canvas class="sig-pad" id="sigPad" aria-label="Signature drawing area: draw with your mouse, finger or pen"></canvas>
+          <button type="button" class="link-btn" id="sigClear">Clear drawing</button>
+        </div>
+        <div data-sig-panel="type" hidden>
+          <div class="field"><label for="sigName">Your name</label><input type="text" id="sigName" autocomplete="name" maxlength="60"></div>
+          <div class="field"><label for="sigFont">Style</label>
+            <select id="sigFont">
+              <option value='"Segoe Script", "Brush Script MT", "Snell Roundhand", "URW Chancery L", cursive'>Handwriting</option>
+              <option value='italic "Palatino Linotype", Palatino, "URW Palladio L", Georgia, serif'>Classic italic</option>
+              <option value='"Bradley Hand", "Comic Sans MS", "Segoe Print", cursive'>Casual</option>
+            </select>
+            <p class="hint">Styles use fonts installed on your device, so they look different on each computer.</p>
+          </div>
+          <canvas class="sig-preview" id="sigTypePreview" aria-hidden="true"></canvas>
+        </div>
+        <div data-sig-panel="upload" hidden>
+          <div class="field"><label for="sigFile">Photo or scan of your signature</label><input type="file" id="sigFile" accept="image/*"></div>
+          <label class="radio"><input type="checkbox" id="sigRemoveBg" checked> <span>Remove the white background</span></label>
+          <canvas class="sig-preview" id="sigUploadPreview" aria-hidden="true"></canvas>
+        </div>
+        <div class="field"><label for="sigColor">Ink colour</label>
+          <select id="sigColor"><option value="#111827">Black</option><option value="#1d3fbf">Blue</option></select></div>
+        <p class="field-error" id="sigError" role="alert"></p>
+        <div class="sig-actions">
+          <button type="button" class="btn btn-primary" id="sigUse">Add signature</button>
+          <button type="button" class="btn btn-ghost" id="sigCancel">Cancel</button>
+        </div>
+      </dialog>`;
+}
 const PDF_TOOLS = {
   text: { multiple: false, accept: "application/pdf,.pdf", drop: "Choose a PDF", action: "Extract text", options: `
       <div class="field">
@@ -340,6 +412,8 @@ const PDF_TOOLS = {
         <div class="field"><label for="imgMargin">Margin</label>
           <select id="imgMargin"><option value="0">None</option><option value="28" selected>Small (1 cm)</option><option value="57">Large (2 cm)</option></select></div>
       </fieldset>` },
+  sign: { multiple: false, accept: "application/pdf,.pdf", drop: "Choose a PDF to sign", action: "Save signed PDF", options: editorMarkup(["signature", "date", "text", "check"]) },
+  edit: { multiple: false, accept: "application/pdf,.pdf", drop: "Choose a PDF to edit", action: "Save PDF", options: editorMarkup(["text", "signature", "image", "whiteout", "highlight", "date", "check"]) },
 };
 function renderPdfTool(name) {
   const t = PDF_TOOLS[name];
@@ -381,9 +455,15 @@ function header(path) {
   <div class="wrap header-inner">
     <a class="brand" href="/"${path === "/" ? ' aria-current="page"' : ""}>${LOGO}<span>CleanText</span></a>
     <nav aria-label="Tools"><ul class="nav">${links}</ul></nav>
+    <div class="header-actions">${THEME_BTN}</div>
   </div>
 </header>`;
 }
+const THEME_BTN = `<button type="button" class="icon-btn theme-btn" id="themeBtn" data-mode="system" aria-label="Theme: same as your device" data-label-system="Theme: same as your device. Press for light." data-label-light="Theme: light. Press for dark." data-label-dark="Theme: dark. Press to follow your device.">
+      <svg class="i-system" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+      <svg class="i-light" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="i-dark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+    </button>`;
 const LOGO = `<svg class="logo" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="8" fill="#4338ca"/><path d="M9 11h14M9 16h10M9 21h12" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="24" cy="21" r="2.2" fill="#a5f3fc"/></svg>`;
 
 function footer() {
@@ -404,7 +484,10 @@ function footer() {
       <li><a href="/affiliate-disclosure/">Advertising &amp; affiliate disclosure</a></li>
     </ul></nav>
   </div>
-  <div class="wrap footer-bottom"><p>© ${new Date().getFullYear()} CleanText. Text and files you use with our tools are processed in your browser and never uploaded.</p></div>
+  <div class="wrap footer-bottom">
+    <p>© ${new Date().getFullYear()} CleanText. Text and files you use with our tools are processed in your browser and never uploaded.</p>
+    <p class="footer-company">CleanText is a product of <a href="${COMPANY.url}" rel="noopener">${COMPANY.name}</a>, Rwanda. <a href="${COMPANY.products}" rel="noopener">See our other products</a>.</p>
+  </div>
 </footer>`;
 }
 
@@ -427,7 +510,8 @@ function related(path) {
 function jsonLd(page, url) {
   const graph = [];
   if (page.path === "/") {
-    graph.push({ "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: `${SITE_URL}/`, name: SITE_NAME, inLanguage: "en" });
+    graph.push({ "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: `${SITE_URL}/`, name: SITE_NAME, inLanguage: "en",
+      publisher: { "@type": "Organization", name: COMPANY.name, url: COMPANY.url } });
   }
   if (page.tool || page.counter || page.pdfTool) {
     graph.push({
@@ -468,8 +552,10 @@ function layout(page, content) {
 <title>${esc(page.title)}</title>
 <meta name="description" content="${esc(page.description)}">
 ${page.noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${url}">`}
-${GSC_TOKEN && page.path === "/" ? `<meta name="google-site-verification" content="${esc(GSC_TOKEN)}">\n` : ""}<meta name="theme-color" content="#ffffff">
-<meta name="color-scheme" content="light">
+${GSC_TOKEN && page.path === "/" ? `<meta name="google-site-verification" content="${esc(GSC_TOKEN)}">\n` : ""}<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<script src="/assets/theme.js?v=${ASSET_VERSION}"></script>
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -520,7 +606,7 @@ if (existsSync(join(SRC, "vendor"))) cpSync(join(SRC, "vendor"), join(OUT, "vend
 mkdirSync(join(OUT, "assets"), { recursive: true });
 for (const f of ASSET_FILES) {
   let code = readFileSync(join(SRC, "assets", f), "utf8");
-  if (/^(app|counter|pdf-tools)\.js$/.test(f)) code = code.replace(/"\.\/(clean|export|pdf-core)\.js\?v=1"/g, `"./$1.js?v=${ASSET_VERSION}"`);
+  if (f.endsWith(".js")) code = code.replace(/"\.\/(clean|export|pdf-core|pdf-editor|i18n)\.js\?v=1"/g, `"./$1.js?v=${ASSET_VERSION}"`);
   writeFileSync(join(OUT, "assets", f), code);
 }
 

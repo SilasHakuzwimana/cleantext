@@ -15,10 +15,11 @@ CleanText is a fast, private website of text utilities. All text processing happ
 | Case | UPPERCASE · lowercase · Title Case · Sentence case |
 | Analysis | Words, characters, characters without spaces, lines and paragraphs on every tool; the word counter adds sentences, reading/speaking time, average word length and most frequent words |
 | Output | Original text preserved · preview · copy · download TXT, Word (.docx) or PDF · use the result as new input · undo (25 steps) · clear · example text · Ctrl/⌘+Enter |
-| PDF tools | PDF to text (with password support, then clean the result) · merge PDFs · split PDF (page ranges, or every N pages as a ZIP) · organise pages (rotate, delete, reorder, with thumbnails) · images (JPG/PNG/WebP) to PDF. Everything runs in the browser; files are never uploaded. |
+| PDF tools | Sign PDF (draw, type or upload a signature; date; check marks) · Edit PDF (add text, images, highlights, white-out; optional flattening that really removes covered content) · PDF to text (with password support, then clean the result) · merge PDFs · split PDF (page ranges, or every N pages as a ZIP) · organise pages (rotate, delete, reorder, with thumbnails) · images (JPG/PNG/WebP) to PDF. Everything runs in the browser; files are never uploaded. |
+| Look | Light and dark themes (follows the device, or chosen with the header button and remembered in local storage) |
 | Contact | Accessible form → server-side validation and spam protection → Gmail (SMTP with App Password; Google Apps Script fallback) |
 
-**Pages:** `/` (all options), `/remove-extra-spaces/`, `/remove-line-breaks/`, `/remove-duplicate-lines/`, `/remove-special-characters/`, `/clean-pdf-text/`, `/word-counter/`, `/uppercase-converter/`, `/pdf-tools/`, `/pdf-to-text/`, `/merge-pdf/`, `/split-pdf/`, `/organize-pdf/`, `/images-to-pdf/`, `/about/`, `/contact/`, `/privacy/`, `/terms/`, `/affiliate-disclosure/` and a custom 404 page.
+**Pages:** `/` (all options), `/remove-extra-spaces/`, `/remove-line-breaks/`, `/remove-duplicate-lines/`, `/remove-special-characters/`, `/clean-pdf-text/`, `/word-counter/`, `/uppercase-converter/`, `/pdf-tools/`, `/sign-pdf/`, `/edit-pdf/`, `/pdf-to-text/`, `/merge-pdf/`, `/split-pdf/`, `/organize-pdf/`, `/images-to-pdf/`, `/about/`, `/contact/`, `/privacy/`, `/terms/`, `/affiliate-disclosure/` and a custom 404 page.
 
 ## Technologies
 
@@ -38,6 +39,9 @@ src/
   assets/export.js      ← Word/PDF builders, loaded only when used
   assets/pdf-core.js    ← PDF operations (merge, split, organise, images, text): pure, unit-tested
   assets/pdf-tools.js   ← PDF tools user interface (loads /vendor/ libraries on demand)
+  assets/pdf-editor.js  ← Sign / Edit PDF editor and signature pad (loaded only on those pages)
+  assets/i18n.js        ← interface messages for the browser scripts
+  assets/theme.js       ← light/dark theme switch (tiny, loaded in <head>)
   vendor/               ← self-hosted copies of pdf-lib and pdf.js (refresh with scripts/vendor.mjs)
   assets/style.css
   static/               ← copied as-is: _headers (security headers), favicons, og-image.png
@@ -142,6 +146,7 @@ See **[docs/MONETIZATION.md](docs/MONETIZATION.md)**. Nothing is monetised yet. 
 - Live email delivery from Cloudflare's production network to Gmail must be confirmed after deployment (DEPLOYMENT.md §6A). If it fails, use the Apps Script fallback.
 - Rate limiting is best-effort without the optional KV binding (Cloudflare runs many isolated servers). No form can block all spam.
 - The contact form needs JavaScript. Without it, a message explains this. No email address is published as an alternative, by design.
+- Sign PDF adds a picture of a signature (an electronic signature), not a certificate-based digital signature. Edit PDF cannot change text already in the PDF, and white-out only hides content unless "Flatten" is ticked.
 - PDF tools: scanned PDFs contain images, not text, so PDF to text finds nothing (no OCR). Very large files (roughly 100 MB+) can be slow or run out of memory, especially on phones. Encrypted PDFs need their password for text extraction; merge, split and organise refuse encrypted files.
 - Direct PDF download supports Western European characters only; other scripts use the browser's "Save as PDF".
 - Word and sentence counts are rule-based approximations: languages written without spaces (Chinese, Japanese, Thai) are not split into words, and unusual abbreviations can end a sentence early. Reading and speaking times are averages.

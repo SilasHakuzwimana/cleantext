@@ -154,6 +154,116 @@ export async function imagesToPdf(PDFLib, images, { pageSize = "a4", margin = 28
   return stamp(doc, PDFLib).save();
 }
 
+/* ---------- Sign & edit: add text, images and boxes on top of pages ---------- */
+
+/**
+ * How a page is shown: crop box (W×H at x0,y0 in PDF units) and clockwise
+ * rotation. Dw×Dh is the size as displayed (width and height swap at 90°/270°).
+ */
+export function pageView(page) {
+  const cb = page.getCropBox();
+  const rotate = (((page.getRotation().angle || 0) % 360) + 360) % 360;
+  const side = rotate === 90 || rotate === 270;
+  return { W: cb.width, H: cb.height, x0: cb.x, y0: cb.y, rotate, Dw: side ? cb.height : cb.width, Dh: side ? cb.width : cb.height };
+}
+
+/**
+ * Convert a point on the displayed page (dx, dy in points, origin top-left, as
+ * the user sees it) into PDF user space (origin bottom-left, unrotated).
+ */
+export function displayToPdf(dx, dy, v) {
+  let x, y;
+  switch (v.rotate) {
+    case 90: x = dy; y = dx; break;
+    case 180: x = v.W - dx; y = dy; break;
+    case 270: x = v.W - dy; y = v.H - dx; break;
+    default: x = dx; y = v.H - dy;
+  }
+  return { x: x + v.x0, y: y + v.y0 };
+}
+
+// Characters the built-in PDF font (Helvetica, WinAnsi encoding) can show.
+const WIN_ANSI_EXTRA = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
+/** True when text can be written as real (selectable) PDF text with the standard font. */
+export function isWinAnsi(text) {
+  for (const ch of String(text)) {
+    const c = ch.codePointAt(0);
+    if (ch === "\n" || (c >= 0x20 && c <= 0x7e) || (c >= 0xa0 && c <= 0xff) || WIN_ANSI_EXTRA.includes(ch)) continue;
+    return false;
+  }
+  return true;
+}
+
+/** Text layout shared by the on-screen preview and the saved PDF. */
+export const TEXT_LAYOUT = { lineHeight: 1.2, baseline: 0.9465 };
+
+export function hexToRgb(PDFLib, hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
+  const n = m ? parseInt(m[1], 16) : 0;
+  return PDFLib.rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+}
+
+/**
+ * Draw additions onto pages. Each item has `page` (0-based) and a box in
+ * displayed-page points (x, y from the top-left; w, h):
+ *   { type: "text", text, size, color }      real PDF text (must pass isWinAnsi)
+ *   { type: "image", bytes, format: "png"|"jpg" }
+ *   { type: "whiteout" } | { type: "highlight" }
+ * Everything is drawn upright as displayed, also on rotated pages.
+ */
+export async function applyEdits(PDFLib, bytes, items, name) {
+  const doc = await loadPdf(PDFLib, bytes, name);
+  const count = doc.getPageCount();
+  let font = null;
+  const images = new Map();
+  for (const it of items) {
+    if (!(it.page >= 0 && it.page < count)) throw new PdfToolError("page", `Page ${it.page + 1} does not exist in this PDF.`);
+    const page = doc.getPage(it.page);
+    const v = pageView(page);
+    const rotate = PDFLib.degrees(v.rotate);
+    if (it.type === "text") {
+      if (!isWinAnsi(it.text)) throw new PdfToolError("charset", "This text contains characters the standard PDF font cannot show.");
+      font ||= await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+      const color = hexToRgb(PDFLib, it.color);
+      String(it.text).split("\n").forEach((line, i) => {
+        if (!line) return;
+        const p = displayToPdf(it.x, it.y + (TEXT_LAYOUT.baseline + i * TEXT_LAYOUT.lineHeight) * it.size, v);
+        page.drawText(line, { x: p.x, y: p.y, size: it.size, font, color, rotate });
+      });
+    } else if (it.type === "image") {
+      let img = images.get(it.bytes);
+      if (!img) {
+        img = it.format === "png" ? await doc.embedPng(it.bytes) : await doc.embedJpg(it.bytes);
+        images.set(it.bytes, img);
+      }
+      const p = displayToPdf(it.x, it.y + it.h, v); // the image's lower-left corner as displayed
+      page.drawImage(img, { x: p.x, y: p.y, width: it.w, height: it.h, rotate });
+    } else if (it.type === "whiteout" || it.type === "highlight") {
+      const a = displayToPdf(it.x, it.y, v);
+      const b = displayToPdf(it.x + it.w, it.y + it.h, v);
+      const box = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) };
+      if (it.type === "whiteout") page.drawRectangle({ ...box, color: PDFLib.rgb(1, 1, 1) });
+      else page.drawRectangle({ ...box, color: PDFLib.rgb(1, 0.91, 0.2), opacity: 0.45, blendMode: PDFLib.BlendMode.Multiply });
+    } else {
+      throw new PdfToolError("item", `Unknown item type "${it.type}".`);
+    }
+  }
+  return stamp(doc, PDFLib).save();
+}
+
+/**
+ * Rebuild a PDF from pictures of its pages ("flatten"): [{ bytes, format, Dw, Dh }].
+ * Nothing hidden under white-out survives, but text can no longer be selected.
+ */
+export async function pagesFromImages(PDFLib, pages) {
+  const doc = await PDFLib.PDFDocument.create();
+  for (const p of pages) {
+    const img = p.format === "png" ? await doc.embedPng(p.bytes) : await doc.embedJpg(p.bytes);
+    doc.addPage([p.Dw, p.Dh]).drawImage(img, { x: 0, y: 0, width: p.Dw, height: p.Dh });
+  }
+  return stamp(doc, PDFLib).save();
+}
+
 /**
  * Turn pdf.js text items of one page into plain text. pdf.js marks the end of a
  * visual line with hasEOL; items on the same line are joined as they are.

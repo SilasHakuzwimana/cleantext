@@ -452,6 +452,17 @@ function init() {
   window.addEventListener("dragover", (e) => e.preventDefault());
   window.addEventListener("drop", (e) => e.preventDefault());
   $("resetBtn").addEventListener("click", reset);
+  if (TOOL === "sign" || TOOL === "edit") {
+    // The editor is a separate file, loaded only on the Sign and Edit pages.
+    import("./pdf-editor.js?v=1").then((m) => {
+      m.setupEditor({
+        $, pdfLib, pdfJs, PDFJS_OPTIONS, setStatus, busy, saveFile, readBytes, state, imageForPdf, renderList, tool: TOOL,
+        setOnFilesChanged: (fn) => { onFilesChanged = fn; },
+      });
+      root.classList.add("is-ready");
+    });
+    return;
+  }
   ({ text: setupText, merge: setupMerge, split: setupSplit, organize: setupOrganize, images: setupImages })[TOOL]();
   root.classList.add("is-ready");
 }
