@@ -16,6 +16,8 @@
     "smtp:test": "node scripts/smtp-test.mjs"
   },
   "devDependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
+    "pdfjs-dist": "^6.5.438",
     "puppeteer-core": "^26.3.0"
   },
   "engines": {

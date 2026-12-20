@@ -201,7 +201,7 @@ pre {
 .steps li::before { content: counter(step); position: absolute; left: 1rem; top: 0.8rem; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--brand-soft); color: var(--brand-ink); font-weight: 700; font-size: 0.85rem; display: grid; place-items: center; }
 .cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin: 1rem 0 1.5rem; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; }
-.card h3 { margin-top: 0; font-size: 1rem; }
+.card h3, .card .card-h { margin-top: 0; font-size: 1rem; }
 .card p { margin: 0; color: var(--ink-2); font-size: 0.95rem; }
 .faq details { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0 1rem; margin-bottom: 0.6rem; }
 .faq summary { cursor: pointer; font-weight: 650; padding: 0.85rem 0; list-style-position: outside; }
@@ -227,6 +227,38 @@ pre {
 .top-list li { padding-left: 0.2rem; }
 .top-list li span.tw-word { overflow-wrap: anywhere; }
 .top-list .tw-count { color: var(--muted); margin-left: 0.5rem; font-variant-numeric: tabular-nums; }
+
+/* ---------- PDF tools ---------- */
+.pdf-tool { display: grid; gap: 1rem; }
+.dropzone { display: grid; justify-items: center; gap: 0.6rem; padding: 2rem 1rem; text-align: center; border: 2px dashed var(--line-2); border-radius: var(--radius); background: var(--bg); transition: border-color 0.15s, background-color 0.15s; }
+.dropzone.is-over { border-color: var(--brand); background: var(--brand-soft); }
+.dropzone .btn-primary { max-width: 320px; cursor: pointer; }
+.dropzone:focus-within .btn-primary { outline: 3px solid #818cf8; outline-offset: 2px; }
+.dropzone-hint { margin: 0; color: var(--muted); font-size: 0.92rem; }
+.file-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.file-list:empty { display: none; }
+.file-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); flex-wrap: wrap; }
+.file-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); flex: none; }
+.file-info { display: grid; min-width: 0; flex: 1 1 12rem; }
+.file-info strong { overflow-wrap: anywhere; font-size: 0.95rem; }
+.file-meta { color: var(--muted); font-size: 0.85rem; }
+.file-tools { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.btn-sm { min-height: 2.25rem; padding: 0.3rem 0.7rem; font-size: 0.88rem; font-weight: 600; }
+.pdf-body { display: grid; gap: 1rem; }
+.pdf-options { display: grid; gap: 0.4rem; }
+.sub-field { margin-left: 1.6rem; max-width: 22rem; }
+.pdf-actions { position: static !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; }
+.page-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; }
+.page-grid:empty { display: none; }
+.page-card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 0.5rem; display: grid; gap: 0.35rem; justify-items: center; }
+.page-card.is-deleted { opacity: 0.45; border-style: dashed; }
+.page-card.is-deleted .page-thumb { filter: grayscale(1); }
+.page-thumb { width: 140px; height: 140px; display: grid; place-items: center; background: var(--bg); border-radius: 6px; overflow: hidden; }
+.page-thumb canvas { max-width: 130px; max-height: 130px; box-shadow: 0 1px 3px rgb(15 23 42 / 0.25); background: #fff; transition: transform 0.15s; }
+.page-placeholder { font-size: 1.6rem; font-weight: 700; color: var(--muted); }
+.page-label { margin: 0; font-size: 0.85rem; font-weight: 600; }
+.page-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; }
+.page-tools .btn-sm { min-height: 2rem; padding: 0.2rem 0.5rem; }
 
 /* ---------- Contact form ---------- */
 .contact-form { background: var(--surface); border: 1px solid var(--line); border-radius: calc(var(--radius) + 4px); box-shadow: var(--shadow); padding: 1.25rem; margin: 1.5rem 0 1rem; display: grid; gap: 0.9rem; }

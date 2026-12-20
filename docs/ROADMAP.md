@@ -17,7 +17,13 @@ Ordered by value to visitors and search traffic relative to effort and risk. Eac
 8. Optional KV binding `CONTACT_RATE_KV` if spam appears; add Cloudflare Turnstile if it continues (CSP and privacy update required).
 9. Review Search Console queries and improve titles and descriptions (docs/SEO.md §4).
 
+## Done (20 December 2026)
+
+- PDF tools phase 1: PDF to text, merge, split, organise (rotate/delete/reorder), images to PDF, all in the browser.
+
 ## P2: high-value tools (each can be its own landing page)
+
+- **PDF tools phase 2:** sign PDF (draw or type a signature and place it), image format converter (JPG/PNG/WebP), password-protect a PDF and remove a password you know (pdf-lib fork supports encryption; verify output in Adobe Reader, Chrome and macOS Preview before release). Word/Excel ↔ PDF needs heavy software and stays out of scope.
 
 10. **Show invisible characters**: display spaces, tabs, non-breaking and zero-width characters, so people can see *why* text is messy.
 11. **Sort lines** (A→Z, Z→A, natural, by length) and "keep only duplicates / remove all copies".

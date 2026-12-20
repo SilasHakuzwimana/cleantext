@@ -10,14 +10,21 @@
  */
 
 export const TOOLS = [
-  { path: "/", name: "Text cleaner", short: "All tools", desc: "Every cleaning option in one place.", nav: false },
-  { path: "/remove-extra-spaces/", name: "Remove extra spaces", short: "Extra spaces", desc: "Collapse repeated spaces and trim lines." },
-  { path: "/remove-line-breaks/", name: "Remove line breaks", short: "Line breaks", desc: "Join wrapped lines, keep paragraphs." },
-  { path: "/remove-duplicate-lines/", name: "Remove duplicate lines", short: "Duplicates", desc: "Keep the first copy of every line." },
-  { path: "/remove-special-characters/", name: "Remove special characters", short: "Special characters", desc: "Strip symbols, emoji or punctuation." },
-  { path: "/clean-pdf-text/", name: "Clean PDF text", short: "PDF text", desc: "Fix text copied out of PDF files." },
-  { path: "/word-counter/", name: "Word counter", short: "Word counter", desc: "Count words, sentences and reading time." },
-  { path: "/uppercase-converter/", name: "Uppercase converter", short: "Case converter", desc: "UPPERCASE, lowercase, Title or Sentence case." },
+  // group: "text" | "pdf". nav: false keeps a tool out of the (short) header menu.
+  { path: "/", name: "Text cleaner", short: "All tools", desc: "Every cleaning option in one place.", group: "text", nav: false },
+  { path: "/remove-extra-spaces/", name: "Remove extra spaces", short: "Extra spaces", desc: "Collapse repeated spaces and trim lines.", group: "text" },
+  { path: "/remove-line-breaks/", name: "Remove line breaks", short: "Line breaks", desc: "Join wrapped lines, keep paragraphs.", group: "text" },
+  { path: "/remove-duplicate-lines/", name: "Remove duplicate lines", short: "Duplicates", desc: "Keep the first copy of every line.", group: "text" },
+  { path: "/remove-special-characters/", name: "Remove special characters", short: "Special characters", desc: "Strip symbols, emoji or punctuation.", group: "text", nav: false },
+  { path: "/clean-pdf-text/", name: "Clean PDF text", short: "PDF text", desc: "Fix text copied out of PDF files.", group: "text", nav: false },
+  { path: "/word-counter/", name: "Word counter", short: "Word counter", desc: "Count words, sentences and reading time.", group: "text" },
+  { path: "/uppercase-converter/", name: "Uppercase converter", short: "Case converter", desc: "UPPERCASE, lowercase, Title or Sentence case.", group: "text" },
+  { path: "/pdf-tools/", name: "All PDF tools", short: "PDF tools", desc: "Merge, split, organise and convert PDFs privately.", group: "pdf" },
+  { path: "/pdf-to-text/", name: "PDF to text", short: "PDF to text", desc: "Extract the text from a PDF, then clean it.", group: "pdf", nav: false },
+  { path: "/merge-pdf/", name: "Merge PDF", short: "Merge PDF", desc: "Combine several PDFs into one file.", group: "pdf", nav: false },
+  { path: "/split-pdf/", name: "Split PDF", short: "Split PDF", desc: "Extract pages or split into several files.", group: "pdf", nav: false },
+  { path: "/organize-pdf/", name: "Rotate, delete and reorder PDF pages", short: "Organise PDF", desc: "Rotate, delete and rearrange pages.", group: "pdf", nav: false },
+  { path: "/images-to-pdf/", name: "Images to PDF", short: "Images to PDF", desc: "Turn JPG, PNG and other photos into a PDF.", group: "pdf", nav: false },
 ];
 
 export const PRESETS = {

@@ -5,7 +5,7 @@
   "breadcrumb": "Clean PDF text",
   "appName": "PDF text cleaner",
   "preset": "pdf",
-  "updated": "2026-12-19"
+  "updated": "2026-12-20"
 }-->
 <div class="wrap">
   <section class="hero">
@@ -18,7 +18,7 @@
   {{TOOL}}
 
   <div class="prose">
-    <div class="callout"><p><strong>This tool cleans text, not PDF files.</strong> It does not open, upload or convert PDF files. First select and copy the text in your PDF reader, then paste it here. Scanned PDFs (pictures of pages) contain no selectable text; you need an OCR program for those.</p></div>
+    <div class="callout"><p><strong>This page cleans text you paste.</strong> To open the PDF file itself instead of copying from it, use <a href="/pdf-to-text/">PDF to text</a>: it reads the file in your browser (nothing is uploaded) and puts the text into the same cleaner. Scanned PDFs (pictures of pages) contain no text; you need an OCR program for those.</p></div>
 
     <section class="section" aria-labelledby="why">
       <h2 id="why">Why PDF text pastes so badly</h2>
@@ -71,7 +71,7 @@ A follow-up interview was held with 12 volunteers.</pre></figure>
 
     <section class="section faq" aria-labelledby="faq">
       <h2 id="faq">Questions about PDF text</h2>
-      <details><summary>Can I upload a PDF file?</summary><p>No. CleanText works only with text you paste, and it never uploads anything. To get text out of a PDF, open it in a PDF reader or web browser, select the text and copy it.</p></details>
+      <details><summary>Can I open a PDF file directly?</summary><p>Yes, with <a href="/pdf-to-text/">PDF to text</a>. The file is read inside your browser and is never uploaded. You can also open the PDF in a reader, select the text, copy it and paste it here.</p></details>
       <details><summary>Is it safe for confidential documents?</summary><p>The cleaning runs entirely in your browser: the text is not sent to our server or anyone else’s, and it is not stored. Still, follow your organisation’s rules for handling confidential material. Read the <a href="/privacy/">privacy policy</a> for details.</p></details>
       <details><summary>Does it fix text from Word documents or web pages too?</summary><p>Yes. The same problems (extra spaces, invisible characters, unwanted line breaks) occur in emails and web pages. Try the <a href="/">main text cleaner</a> with all options.</p></details>
       <details><summary>Why does the hyphen option leave some hyphens?</summary><p>A hyphen is removed only when it is the last character of a line, follows a letter, and the next line starts with a lowercase letter. Hyphens before numbers or capital letters (“COVID-<br>19”, “Jean-<br>Paul”) are kept on purpose.</p></details>

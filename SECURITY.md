@@ -47,7 +47,9 @@ External links use `rel="noopener"`. Any future affiliate links must use `rel="s
 
 ## Dependencies
 
-- **Runtime:** none. The website and the Function use only web-platform APIs and Cloudflare's built-in `cloudflare:sockets`. There is nothing to update for security patches.
+- **Runtime (server):** none. The Worker uses only web-platform APIs and Cloudflare's built-in `cloudflare:sockets`.
+- **Runtime (browser, PDF pages only):** `@cantoo/pdf-lib` 2.11.1 (MIT) and `pdfjs-dist` 6.5.438 (Apache-2.0), copied into `src/vendor/` and served from the site itself, so no third-party domain is contacted. pdf.js runs with `isEvalSupported: false` and without WebAssembly; the CSP for the PDF pages allows only `'self'` scripts and workers plus `blob:` images. Files are read with `FileReader`/`arrayBuffer()` and never sent anywhere (`connect-src` is limited to the site's own font/cmap files).
+- **Updating them:** check the projects' security advisories every few months (`npm audit`, GitHub releases). To update: `npm install --save-dev @cantoo/pdf-lib@latest pdfjs-dist@latest`, then `node scripts/vendor.mjs`, then `npm run test:all`, then commit `src/vendor/`.
 - **Development only:** `puppeteer-core` (browser tests). It is never deployed. Wrangler is run on demand with `npx`.
 
 ## Review performed (20 December 2026)

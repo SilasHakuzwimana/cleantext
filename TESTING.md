@@ -18,9 +18,9 @@ The browser tests start the local server with `--mock-email`: the contact form t
 
 | Suite | Result |
 |---|---|
-| Unit tests (`npm test`) | **61 passed, 0 failed** |
-| Static checks (`check.mjs --dev`) | **All checks passed** (14 pages, 13 sitemap URLs, 1 local secret value compared, no leak) |
-| Browser tests (`npm run e2e`) | **89 passed, 0 failed** |
+| Unit tests (`npm test`) | **70 passed, 0 failed** |
+| Static checks (`check.mjs --dev`) | **All checks passed** (20 pages, 19 sitemap URLs, 1 local secret value compared, no leak) |
+| Browser tests (`npm run e2e`) | **114 passed, 0 failed** |
 | Gmail SMTP from Node, **fake** credentials | Ports 465 (TLS) and 587 (STARTTLS): connection, TLS, EHLO and AUTH reached; Gmail replied 535 (wrong credentials) as expected |
 | Pages Function in Cloudflare's local runtime (Wrangler 4.176 / workerd), **fake** credentials | Function compiled; `cloudflare:sockets` opened TLS to `smtp.gmail.com:465`; Gmail replied 535 at AUTH; visitor got the safe 502 message; log line `contact: smtp delivery failed at AUTH (535)`. Invalid email → 400, GET → 405. `_headers` per-page CSP override confirmed. |
 
@@ -39,6 +39,9 @@ Bugs found and fixed during this testing:
 
 ### Exporters (`tests/export.test.mjs`)
 Valid .docx ZIP structure and XML escaping, PDF structure, WinAnsi encoding, line wrapping and the empty-text case.
+
+### PDF operations (`tests/pdf.test.mjs`)
+Page-range parsing (single pages, ranges, open ranges, duplicates, invalid input) · merge order · extract pages · split every N · rotate/delete/reorder · images to PDF page sizes and margins · non-PDF, damaged and encrypted input give clear error codes · text joining and file names.
 
 ### Contact form and email (`tests/contact.test.mjs`)
 | Scenario | Expected and verified |
@@ -71,6 +74,7 @@ Valid .docx ZIP structure and XML escaping, PDF structure, WinAnsi encoding, lin
 - Keyboard reachability of all controls.
 - Word counter: live counts, sentences, paragraphs, reading time, frequent words, clear/undo/example/copy, HTML safety.
 - Contact form: empty form → accessible errors with focus on the first error; invalid email; too-fast refusal; double click sends **once**; loading state; success message receives focus; form resets; delivered email content checked; no email address or SMTP detail in page source; works with touch input on a 360 px phone.
+- PDF tools (fixtures generated with pdf-lib during the test): PDF to text extracts every page and feeds the cleaner; a password-protected PDF asks for the password, rejects a wrong one and accepts the right one; merge keeps file order; non-PDF and encrypted files give clear errors; split by range and every-N (ZIP); organiser thumbnails, rotate, delete/restore and move; images to PDF with page size, orientation and margin. No file data is sent over the network.
 - All internal links on all pages return 200.
 
 ## Tests that require your action

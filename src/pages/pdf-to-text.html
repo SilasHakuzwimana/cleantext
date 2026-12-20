@@ -1,0 +1,55 @@
+<!--{
+  "path": "/pdf-to-text/",
+  "title": "PDF to Text – Extract & Clean Text From a PDF Online | CleanText",
+  "description": "Extract the text from a PDF in your browser and clean it in the same place: fix broken lines, hyphenated words and extra spaces. Free, private, no upload.",
+  "breadcrumb": "PDF to text",
+  "appName": "PDF to text converter",
+  "preset": "pdf",
+  "updated": "2026-12-20"
+}-->
+<div class="wrap">
+  <section class="hero">
+    <p class="eyebrow">PDF text extractor</p>
+    <h1>Extract text from a PDF</h1>
+    <p class="hero-lead">Choose a PDF and its text appears in the cleaner below, ready to fix: broken lines are joined, split words rejoined and stray spaces removed when you press <strong>Clean text</strong>. The PDF is read on your device and never uploaded.</p>
+    <ul class="trust"><li>Files never uploaded</li><li>Works with password-protected PDFs you can open</li><li>Copy or download TXT, Word, PDF</li></ul>
+  </section>
+
+  {{PDF_TOOL:text}}
+
+  {{TOOL}}
+
+  <div class="prose">
+    <section class="section" aria-labelledby="how">
+      <h2 id="how">How it works</h2>
+      <ol class="steps">
+        <li><strong>Choose a PDF.</strong> The text of every page is extracted, in page order.</li>
+        <li><strong>Check the text</strong> in “Your text”. The options for PDF text (join broken lines, keep paragraphs, rejoin hyphenated words, remove extra spaces) are already selected.</li>
+        <li><strong>Press Clean text</strong>, then copy the result or download it as TXT, Word or PDF.</li>
+      </ol>
+    </section>
+
+    <section class="section" aria-labelledby="example">
+      <h2 id="example">Before and after cleaning</h2>
+      <div class="example">
+        <figure><figcaption>Extracted from the PDF</figcaption><pre>The survey was com-
+pleted by 412 stu-
+dents in   three
+faculties.</pre></figure>
+        <figure><figcaption>After Clean text</figcaption><pre>The survey was completed by 412 students in three faculties.</pre></figure>
+      </div>
+    </section>
+
+    <section class="section faq" aria-labelledby="faq">
+      <h2 id="faq">Problems and solutions</h2>
+      <details><summary>“No text was found”</summary><p>The PDF consists of scanned images of pages, so there is no text inside it to extract. You need an OCR program (optical character recognition) for those. Many phone scanner apps and desktop PDF editors include OCR.</p></details>
+      <details><summary>Columns, tables or headers come out mixed up</summary><p>PDFs store text by position on the page, not in reading order. Multi-column layouts and tables may be extracted row by row across columns. Page headers, footers and page numbers are extracted too; delete them in the text box, or use <a href="/remove-duplicate-lines/">Remove duplicate lines</a> for headers that repeat on every page.</p></details>
+      <details><summary>Letters appear as strange symbols</summary><p>Some PDFs use fonts without a proper character map, so the text inside them is not real letters even though it looks right on screen. No extractor can recover it reliably; OCR is the only option.</p></details>
+      <details><summary>The PDF asks for a password</summary><p>Enter the password you were given to open the file. It is used only inside your browser. This tool does not remove or bypass passwords.</p></details>
+    </section>
+  </div>
+
+  {{AD_SLOT}}
+
+  {{RELATED}}
+</div>

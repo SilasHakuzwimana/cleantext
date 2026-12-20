@@ -11,6 +11,9 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import * as PDFLib from "../../src/vendor/pdf-lib/pdf-lib.esm.min.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const PORT = 8799;
@@ -22,7 +25,8 @@ if (!CHROME) throw new Error("Chrome not found. Set CHROME_PATH.");
 
 const TOOL_PAGES = ["/", "/remove-extra-spaces/", "/remove-line-breaks/", "/remove-duplicate-lines/",
   "/remove-special-characters/", "/clean-pdf-text/", "/uppercase-converter/"];
-const PAGES = [...TOOL_PAGES, "/word-counter/", "/about/", "/privacy/", "/contact/", "/terms/", "/affiliate-disclosure/"];
+const PDF_PAGES = ["/pdf-to-text/", "/merge-pdf/", "/split-pdf/", "/organize-pdf/", "/images-to-pdf/"];
+const PAGES = [...TOOL_PAGES, "/word-counter/", "/pdf-tools/", ...PDF_PAGES, "/about/", "/privacy/", "/contact/", "/terms/", "/affiliate-disclosure/"];
 
 let passed = 0;
 let failed = 0;
@@ -540,6 +544,174 @@ try {
       assert.deepEqual(cfErrors.filter((e) => !/status of 400/.test(e)), []);
     });
     await cf.close();
+  }
+
+  /* ---------- PDF tools ---------- */
+  {
+    const fx = mkdtempSync(join(tmpdir(), "cleantext-fx-"));
+    async function makePdf(name, pages, { offset = 0, password = null } = {}) {
+      const d = await PDFLib.PDFDocument.create();
+      const font = await d.embedFont(PDFLib.StandardFonts.Helvetica);
+      for (let i = 0; i < pages; i++) {
+        const p = d.addPage([300 + offset + i, 400]);
+        p.drawText(`Hello CleanText page ${i + 1}`, { x: 20, y: 360, size: 12, font });
+        p.drawText("The infor-", { x: 20, y: 340, size: 12, font });
+        p.drawText("mation is here.", { x: 20, y: 325, size: 12, font });
+      }
+      if (password) d.encrypt({ userPassword: password, ownerPassword: password });
+      const file = join(fx, name);
+      writeFileSync(file, await d.save());
+      return file;
+    }
+    const PW = randomBytes(6).toString("hex");
+    const pdf3 = await makePdf("three.pdf", 3);
+    const pdf2 = await makePdf("two.pdf", 2, { offset: 50 });
+    const locked = await makePdf("locked.pdf", 1, { password: PW });
+    const notPdf = join(fx, "notes.txt");
+    writeFileSync(notPdf, "just text");
+    const png = join(fx, "dot.png");
+    writeFileSync(png, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
+
+    const downloadsTo = async (page) => {
+      const dir = mkdtempSync(join(tmpdir(), "cleantext-pdf-dl-"));
+      const cdp = await page.createCDPSession();
+      await cdp.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: dir });
+      return dir;
+    };
+    const waitFile = async (dir, name) => {
+      for (let i = 0; i < 100; i++) {
+        const f = readdirSync(dir).find((x) => x === name);
+        if (f) { await new Promise((r) => setTimeout(r, 100)); return readFileSync(join(dir, f)); }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      throw new Error(`${name} was not downloaded; files: ${readdirSync(dir).join(", ")}`);
+    };
+    const waitIdle = (page) => page.waitForFunction(() => !document.getElementById("runBtn").hasAttribute("aria-busy"), { timeout: 20000 });
+    const status = (page) => page.$eval("#pdfStatus", (e) => e.textContent);
+    const onlySameOrigin = (reqs) => assert.deepEqual(reqs.filter((u) => !u.startsWith(BASE) && !u.startsWith("blob:") && !u.startsWith("data:")), []);
+
+    await check("PDF to text: extracts every page into the cleaner, then cleans it; nothing uploaded", async () => {
+      const { page, errors, requests } = await open("/pdf-to-text/");
+      const posts = [];
+      page.on("request", (r) => { if (r.method() !== "GET") posts.push(r.url()); });
+      const input = await page.$("#fileInput");
+      await input.uploadFile(pdf3);
+      await page.waitForFunction(() => /Extracted text from 3 pages/.test(document.getElementById("pdfStatus").textContent), { timeout: 20000 });
+      const txt = await val(page, "#input");
+      for (const n of [1, 2, 3]) assert.ok(txt.includes(`Hello CleanText page ${n}`), txt);
+      await clean(page);
+      assert.match(await val(page, "#output"), /The information is here\./);
+      assert.deepEqual(posts, [], "no uploads");
+      onlySameOrigin(requests);
+      assert.ok(requests.every((u) => !u.includes("/api/")), "no API calls");
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+
+    await check("PDF to text: password-protected PDF asks for the password, rejects a wrong one, accepts the right one", async () => {
+      const { page, errors } = await open("/pdf-to-text/");
+      await (await page.$("#fileInput")).uploadFile(locked);
+      await page.waitForFunction(() => !document.getElementById("pdfPasswordField").hidden, { timeout: 20000 });
+      assert.match(await status(page), /password-protected/);
+      await page.type("#pdfPassword", "wrong-password");
+      await page.click("#runBtn");
+      await page.waitForFunction(() => /not correct/.test(document.getElementById("pdfStatus").textContent), { timeout: 20000 });
+      await page.$eval("#pdfPassword", (e) => { e.value = ""; });
+      await page.type("#pdfPassword", PW);
+      await page.click("#runBtn");
+      await page.waitForFunction(() => /Extracted text from 1 page/.test(document.getElementById("pdfStatus").textContent), { timeout: 20000 });
+      assert.match(await val(page, "#input"), /Hello CleanText page 1/);
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+
+    await check("Merge PDF: order controls, merged file has all pages in order", async () => {
+      const { page, errors } = await open("/merge-pdf/");
+      const dir = await downloadsTo(page);
+      await (await page.$("#fileInput")).uploadFile(pdf3, pdf2);
+      await page.waitForFunction(() => document.querySelectorAll("#fileList li").length === 2);
+      await page.click('#fileList li:first-child button[aria-label="Move three.pdf down"]');
+      assert.deepEqual(await page.$$eval("#fileList strong", (s) => s.map((x) => x.textContent)), ["two.pdf", "three.pdf"]);
+      await page.click("#runBtn");
+      await waitIdle(page);
+      const out = await PDFLib.PDFDocument.load(await waitFile(dir, "two-merged.pdf"));
+      assert.deepEqual(out.getPages().map((p) => Math.round(p.getWidth())), [350, 351, 300, 301, 302]);
+      assert.match(await status(page), /Done: two-merged\.pdf/);
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+
+    await check("Merge PDF: non-PDF files are refused with a message; encrypted PDF gives a clear error", async () => {
+      const { page } = await open("/merge-pdf/");
+      await (await page.$("#fileInput")).uploadFile(notPdf);
+      assert.match(await status(page), /Skipped notes\.txt: not a PDF/);
+      await (await page.$("#fileInput")).uploadFile(locked, pdf2);
+      await page.waitForFunction(() => document.querySelectorAll("#fileList li").length === 2);
+      await page.click("#runBtn");
+      await waitIdle(page);
+      assert.match(await status(page), /locked\.pdf is password-protected/);
+      await page.close();
+    });
+
+    await check("Split PDF: range extraction and split-every into a ZIP", async () => {
+      const { page, errors } = await open("/split-pdf/");
+      const dir = await downloadsTo(page);
+      await (await page.$("#fileInput")).uploadFile(pdf3);
+      await page.waitForFunction(() => /has 3 pages/.test(document.getElementById("pdfStatus").textContent), { timeout: 20000 });
+      await page.type("#splitRange", "4");
+      await page.click("#runBtn");
+      await waitIdle(page);
+      assert.match(await status(page), /outside it/);
+      await page.$eval("#splitRange", (e) => { e.value = ""; });
+      await page.type("#splitRange", "3, 1");
+      await page.click("#runBtn");
+      await waitIdle(page);
+      const part = await PDFLib.PDFDocument.load(await waitFile(dir, "three-pages-3_1.pdf"));
+      assert.deepEqual(part.getPages().map((p) => Math.round(p.getWidth())), [302, 300]);
+      await page.click('[name="splitMode"][value="every"]');
+      await page.click("#runBtn");
+      await waitIdle(page);
+      const zipBytes = await waitFile(dir, "three-split.zip");
+      assert.equal(zipBytes.subarray(0, 2).toString("latin1"), "PK");
+      for (const n of [1, 2, 3]) assert.ok(zipBytes.includes(Buffer.from(`three-page-${n}.pdf`)), `zip contains page ${n}`);
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+
+    await check("Organise PDF: previews render; rotate, delete and reorder are saved", async () => {
+      const { page, errors } = await open("/organize-pdf/");
+      const dir = await downloadsTo(page);
+      await (await page.$("#fileInput")).uploadFile(pdf3);
+      await page.waitForFunction(() => document.querySelectorAll(".page-card").length === 3, { timeout: 20000 });
+      await page.waitForFunction(() => document.querySelectorAll(".page-thumb canvas").length === 3, { timeout: 20000 });
+      await page.click('button[aria-label="Rotate page 1 right"]');
+      await page.click('button[aria-label="Delete page 2"]');
+      await page.click('button[aria-label="Move page 3 earlier"]');
+      assert.match(await status(page), /2 of 3 pages will be kept/);
+      await page.click("#runBtn");
+      await waitIdle(page);
+      const out = await PDFLib.PDFDocument.load(await waitFile(dir, "three-edited.pdf"));
+      assert.deepEqual(out.getPages().map((p) => [Math.round(p.getWidth()), p.getRotation().angle]), [[300, 90], [302, 0]]);
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
+
+    await check("Images to PDF: PNG and JPEG become one page each", async () => {
+      const { page, errors } = await open("/images-to-pdf/");
+      const dir = await downloadsTo(page);
+      const jpgB64 = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 40; c.height = 20; const x = c.getContext("2d"); x.fillStyle = "#c00"; x.fillRect(0, 0, 40, 20); return c.toDataURL("image/jpeg", 0.9).split(",")[1]; });
+      const jpg = join(fx, "red.jpg");
+      writeFileSync(jpg, Buffer.from(jpgB64, "base64"));
+      await (await page.$("#fileInput")).uploadFile(png, jpg);
+      await page.waitForFunction(() => document.querySelectorAll("#fileList img").length === 2);
+      await page.select("#imgPageSize", "fit");
+      await page.click("#runBtn");
+      await waitIdle(page);
+      const out = await PDFLib.PDFDocument.load(await waitFile(dir, "images.pdf"));
+      assert.deepEqual(out.getPages().map((p) => [p.getWidth(), p.getHeight()]), [[1, 1], [40, 20]]);
+      assert.deepEqual(errors, []);
+      await page.close();
+    });
   }
 
   /* ---------- links ---------- */

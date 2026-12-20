@@ -13,13 +13,14 @@
  *   {{TOOL}}           the text-cleaning tool, using the page's "preset"
  *   {{COUNTER}}        the live word counter
  *   {{CONTACT_FORM}}   the contact form (posts to /api/contact, a Pages Function)
+ *   {{PDF_TOOL:name}}  a PDF tool: text | merge | split | organize | images
  *   {{AD_SLOT}}        an optional ad area: rendered only when ads.enabled is true
  *   {{RELATED}}        links to the other tools
  *   {{SITE_URL}}       the site URL from site.config.json
  *
  * Tool registry (navigation, presets, examples): src/tools.mjs
  */
-import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync, copyFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync, copyFileSync, existsSync, cpSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -37,7 +38,7 @@ const ADS = { enabled: false, ...(config.ads || {}) };
 if (!/^https:\/\/[^/]+$/.test(SITE_URL)) throw new Error(`site.config.json: siteUrl must look like https://your-project.pages.dev (got "${SITE_URL}")`);
 
 // Cache-busting version: changes automatically whenever an asset changes.
-const ASSET_FILES = ["app.js", "clean.js", "export.js", "counter.js", "contact.js", "style.css"];
+const ASSET_FILES = ["app.js", "clean.js", "export.js", "counter.js", "contact.js", "pdf-core.js", "pdf-tools.js", "style.css"];
 const ASSET_VERSION = createHash("sha256")
   .update(ASSET_FILES.map((f) => readFileSync(join(SRC, "assets", f), "utf8")).join("\0"))
   .digest("hex").slice(0, 10);
@@ -48,6 +49,9 @@ const ASSET_VERSION = createHash("sha256")
 const CSP_META = {
   default: "default-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'",
   contact: "default-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
+  // PDF tools load helper files (fonts, character maps) from this site and preview images as blob: URLs.
+  // Files are never sent anywhere: there is no code that uploads them.
+  pdf: "default-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'",
 };
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -293,6 +297,73 @@ function renderContactForm() {
 </form>`;
 }
 
+/* ---------- PDF tools ---------- */
+const PDF_TOOLS = {
+  text: { multiple: false, accept: "application/pdf,.pdf", drop: "Choose a PDF", action: "Extract text", options: `
+      <div class="field">
+        <label for="pdfSeparator">Between pages</label>
+        <select id="pdfSeparator">
+          <option value="blank">A blank line</option>
+          <option value="marker">A “--- Page N ---” heading</option>
+          <option value="none">Nothing (continuous text)</option>
+        </select>
+      </div>
+      <div class="field" id="pdfPasswordField" hidden>
+        <label for="pdfPassword">This PDF needs a password to open</label>
+        <input type="password" id="pdfPassword" autocomplete="off">
+        <p class="hint">Only enter a password you are entitled to use. It stays in your browser.</p>
+      </div>` },
+  merge: { multiple: true, accept: "application/pdf,.pdf", drop: "Choose PDF files", action: "Merge PDFs", options: "" },
+  split: { multiple: false, accept: "application/pdf,.pdf", drop: "Choose a PDF", action: "Split PDF", options: `
+      <fieldset class="group pdf-options">
+        <legend>How to split</legend>
+        <label class="radio"><input type="radio" name="splitMode" value="range" checked> <span>Extract these pages into one PDF</span></label>
+        <div class="field sub-field">
+          <label for="splitRange">Pages <small>(for example 1-3, 5, 8-)</small></label>
+          <input type="text" id="splitRange" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="1-3, 5">
+        </div>
+        <label class="radio"><input type="radio" name="splitMode" value="every"> <span>Split into separate files, every</span></label>
+        <div class="field sub-field">
+          <label for="splitEvery">Pages per file</label>
+          <input type="number" id="splitEvery" min="1" step="1" value="1">
+        </div>
+      </fieldset>` },
+  organize: { multiple: false, accept: "application/pdf,.pdf", drop: "Choose a PDF", action: "Save PDF", options: `
+      <div class="page-grid" id="pageGrid" aria-label="Pages"></div>` },
+  images: { multiple: true, accept: "image/*", drop: "Choose images", action: "Create PDF", options: `
+      <fieldset class="group pdf-options">
+        <legend>Page settings</legend>
+        <div class="field"><label for="imgPageSize">Page size</label>
+          <select id="imgPageSize"><option value="a4">A4</option><option value="letter">US Letter</option><option value="fit">Same as each image</option></select></div>
+        <div class="field"><label for="imgOrientation">Orientation</label>
+          <select id="imgOrientation"><option value="auto">Automatic (match each image)</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></div>
+        <div class="field"><label for="imgMargin">Margin</label>
+          <select id="imgMargin"><option value="0">None</option><option value="28" selected>Small (1 cm)</option><option value="57">Large (2 cm)</option></select></div>
+      </fieldset>` },
+};
+function renderPdfTool(name) {
+  const t = PDF_TOOLS[name];
+  if (!t) throw new Error(`Unknown PDF tool "${name}"`);
+  return `
+<section class="tool pdf-tool" id="pdfTool" data-tool="${name}" aria-labelledby="pdf-tool-title">
+  <h2 id="pdf-tool-title" class="visually-hidden">${esc(t.action)}</h2>
+  <div class="dropzone" id="dropzone">
+    <input type="file" id="fileInput" accept="${t.accept}"${t.multiple ? " multiple" : ""} class="visually-hidden">
+    <label for="fileInput" class="btn btn-primary">${t.drop}</label>
+    <p class="dropzone-hint">or drop ${t.multiple ? "files" : "a file"} here. Files are processed on your device and never uploaded.</p>
+  </div>
+  <ol class="file-list" id="fileList" aria-label="Selected files"></ol>
+  <div class="pdf-body" id="pdfBody" hidden>${t.options}
+    <div class="clean-row pdf-actions">
+      <button type="button" class="btn btn-primary" id="runBtn">${t.action}</button>
+      <button type="button" class="btn btn-ghost" id="resetBtn">Start over</button>
+    </div>
+  </div>
+  <p class="status" id="pdfStatus" role="status" aria-live="polite"></p>
+  <noscript><p class="status status-error">This tool needs JavaScript. Your files would still be processed only on your device.</p></noscript>
+</section>`;
+}
+
 /* ---------- Optional ad area (off until ads.enabled is true in site.config.json) ---------- */
 function adSlot() {
   if (!ADS.enabled) return "";
@@ -302,7 +373,9 @@ function adSlot() {
 
 /* ---------- Navigation ---------- */
 function header(path) {
-  const links = TOOLS.filter((t) => t.nav !== false).map((t) => `<li><a href="${t.path}"${t.path === path ? ' aria-current="page"' : ""}>${t.short}</a></li>`).join("");
+  const inPdf = TOOLS.some((t) => t.group === "pdf" && t.path === path);
+  const current = (t) => t.path === path || (inPdf && t.path === "/pdf-tools/");
+  const links = TOOLS.filter((t) => t.nav !== false).map((t) => `<li><a href="${t.path}"${current(t) ? ' aria-current="page"' : ""}>${t.short}</a></li>`).join("");
   return `<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap header-inner">
@@ -314,14 +387,15 @@ function header(path) {
 const LOGO = `<svg class="logo" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="8" fill="#4338ca"/><path d="M9 11h14M9 16h10M9 21h12" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="24" cy="21" r="2.2" fill="#a5f3fc"/></svg>`;
 
 function footer() {
-  const tools = TOOLS.map((t) => `<li><a href="${t.path}">${t.name}</a></li>`).join("");
+  const list = (g) => TOOLS.filter((t) => t.group === g).map((t) => `<li><a href="${t.path}">${t.name}</a></li>`).join("");
   return `<footer class="site-footer">
   <div class="wrap footer-grid">
     <div>
       <a class="brand" href="/">${LOGO}<span>CleanText</span></a>
-      <p class="footer-note">Free text cleaning that runs entirely in your browser. No account, no installation, no payment.</p>
+      <p class="footer-note">Free text and PDF tools that run entirely in your browser. No account, no installation, no uploads.</p>
     </div>
-    <nav aria-label="All tools"><h2 class="footer-h">Tools</h2><ul class="footer-tools">${tools}</ul></nav>
+    <nav aria-label="Text tools"><h2 class="footer-h">Text tools</h2><ul class="footer-tools">${list("text")}</ul></nav>
+    <nav aria-label="PDF tools"><h2 class="footer-h">PDF tools</h2><ul class="footer-tools">${list("pdf")}</ul></nav>
     <nav aria-label="About CleanText"><h2 class="footer-h">CleanText</h2><ul>
       <li><a href="/about/">About</a></li>
       <li><a href="/contact/">Contact</a></li>
@@ -330,15 +404,20 @@ function footer() {
       <li><a href="/affiliate-disclosure/">Advertising &amp; affiliate disclosure</a></li>
     </ul></nav>
   </div>
-  <div class="wrap footer-bottom"><p>© ${new Date().getFullYear()} CleanText. Text you clean is processed in your browser and never uploaded.</p></div>
+  <div class="wrap footer-bottom"><p>© ${new Date().getFullYear()} CleanText. Text and files you use with our tools are processed in your browser and never uploaded.</p></div>
 </footer>`;
 }
 
 function related(path) {
-  const items = TOOLS.filter((t) => t.path !== path).map((t) => `
+  const own = TOOLS.find((t) => t.path === path);
+  const group = own ? own.group : "text";
+  // Same-group tools first; one link across to the other group's main page.
+  const other = group === "pdf" ? TOOLS.find((t) => t.path === "/") : TOOLS.find((t) => t.path === "/pdf-tools/");
+  const picks = [...TOOLS.filter((t) => t.group === group && t.path !== path), other].filter((t) => t && t.path !== path);
+  const items = picks.map((t) => `
     <li><a class="related-card" href="${t.path}"><strong>${t.name}</strong><span>${t.desc}</span></a></li>`).join("");
   return `<section class="related" aria-labelledby="related-title">
-  <h2 id="related-title">Related text tools</h2>
+  <h2 id="related-title">${group === "pdf" ? "More PDF tools" : "Related text tools"}</h2>
   <ul class="related-grid">${items}
   </ul>
 </section>`;
@@ -350,7 +429,7 @@ function jsonLd(page, url) {
   if (page.path === "/") {
     graph.push({ "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: `${SITE_URL}/`, name: SITE_NAME, inLanguage: "en" });
   }
-  if (page.tool || page.counter) {
+  if (page.tool || page.counter || page.pdfTool) {
     graph.push({
       "@type": "WebApplication",
       name: page.appName || page.h1 || SITE_NAME,
@@ -406,7 +485,7 @@ ${GSC_TOKEN && page.path === "/" ? `<meta name="google-site-verification" conten
 <meta property="og:image:alt" content="CleanText – free online text cleaner">
 <meta name="twitter:card" content="summary_large_image">
 ${jsonLd(page, url)}
-${page.tool ? `<script type="module" src="/assets/app.js?v=${ASSET_VERSION}"></script>` : ""}${page.counter ? `<script type="module" src="/assets/counter.js?v=${ASSET_VERSION}"></script>` : ""}${page.contactForm ? `<script type="module" src="/assets/contact.js?v=${ASSET_VERSION}"></script>` : ""}
+${page.tool ? `<script type="module" src="/assets/app.js?v=${ASSET_VERSION}"></script>` : ""}${page.counter ? `<script type="module" src="/assets/counter.js?v=${ASSET_VERSION}"></script>` : ""}${page.contactForm ? `<script type="module" src="/assets/contact.js?v=${ASSET_VERSION}"></script>` : ""}${page.pdfTool ? `<script type="module" src="/assets/pdf-tools.js?v=${ASSET_VERSION}"></script>` : ""}
 </head>
 <body>
 ${header(page.path)}
@@ -436,10 +515,12 @@ for (const file of walk(join(SRC, "static"))) {
   mkdirSync(dirname(dest), { recursive: true });
   copyFileSync(file, dest);
 }
+// Vendored libraries (src/vendor, created by scripts/vendor.mjs) are copied as-is.
+if (existsSync(join(SRC, "vendor"))) cpSync(join(SRC, "vendor"), join(OUT, "vendor"), { recursive: true });
 mkdirSync(join(OUT, "assets"), { recursive: true });
 for (const f of ASSET_FILES) {
   let code = readFileSync(join(SRC, "assets", f), "utf8");
-  if (f === "app.js" || f === "counter.js") code = code.replace(/"\.\/(clean|export)\.js\?v=1"/g, `"./$1.js?v=${ASSET_VERSION}"`);
+  if (/^(app|counter|pdf-tools)\.js$/.test(f)) code = code.replace(/"\.\/(clean|export|pdf-core)\.js\?v=1"/g, `"./$1.js?v=${ASSET_VERSION}"`);
   writeFileSync(join(OUT, "assets", f), code);
 }
 
@@ -454,11 +535,15 @@ for (const file of walk(join(SRC, "pages")).filter((f) => f.endsWith(".html"))) 
   page.counter = body.includes("{{COUNTER}}");
   page.contactForm = body.includes("{{CONTACT_FORM}}");
   if (page.contactForm) page.csp = "contact";
+  const pdfMatch = body.match(/\{\{PDF_TOOL:(\w+)\}\}/);
+  page.pdfTool = pdfMatch ? pdfMatch[1] : null;
+  if (page.pdfTool) page.csp = "pdf";
   if (page.tool && !page.preset) throw new Error(`${file}: {{TOOL}} used without "preset"`);
   body = body
     .replace("{{TOOL}}", () => renderTool(page.preset))
     .replace("{{COUNTER}}", () => renderCounter())
     .replace("{{CONTACT_FORM}}", () => renderContactForm())
+    .replace(/\{\{PDF_TOOL:(\w+)\}\}/, (_, name) => renderPdfTool(name))
     .replaceAll("{{AD_SLOT}}", () => adSlot())
     .replace("{{RELATED}}", () => related(page.path))
     .replaceAll("{{SITE_URL}}", SITE_URL);
