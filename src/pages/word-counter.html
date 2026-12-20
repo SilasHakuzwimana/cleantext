@@ -1,0 +1,72 @@
+<!--{
+  "path": "/word-counter/",
+  "title": "Word Counter – Count Words, Characters & Sentences Online | CleanText",
+  "description": "Free online word counter: count words, characters with and without spaces, sentences, paragraphs and lines as you type, plus reading and speaking time.",
+  "breadcrumb": "Word counter",
+  "appName": "CleanText word counter",
+  "updated": "2026-12-20"
+}-->
+<div class="wrap">
+  <section class="hero">
+    <p class="eyebrow">Word and character counter</p>
+    <h1>Word counter</h1>
+    <p class="hero-lead">Paste or type your text to count words, characters, sentences and paragraphs instantly. Useful for essays with a word limit, meta descriptions, social posts and application forms.</p>
+    <ul class="trust"><li>Counts update as you type</li><li>Processed in your browser</li><li>No sign-up</li></ul>
+  </section>
+
+  {{COUNTER}}
+
+  <div class="prose">
+    <section class="section" aria-labelledby="how-counted">
+      <h2 id="how-counted">How each number is counted</h2>
+      <p>Different programs count text in slightly different ways, which is why a word count in Microsoft Word, Google Docs and an online form can differ by a few words. These are CleanText’s rules:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Count</th><th scope="col">Rule</th><th scope="col">Example</th></tr></thead>
+        <tbody>
+          <tr><td>Words</td><td>Groups of characters separated by spaces or line breaks. Hyphenated words and numbers count as one word.</td><td>“state-of-the-art 3.5 GHz” = 3 words</td></tr>
+          <tr><td>Characters</td><td>Every character you can see, plus spaces and line breaks. An emoji or an accented letter counts as one.</td><td>“café 👍🏽” = 6 characters</td></tr>
+          <tr><td>Characters without spaces</td><td>The same, minus spaces, tabs and line breaks.</td><td>“café 👍🏽” = 5</td></tr>
+          <tr><td>Sentences</td><td>Text ending in “.”, “!”, “?” or “…”, or the end of a paragraph. Common abbreviations such as “e.g.” and “Dr.” are not treated as sentence ends.</td><td>“Hi. How are you?” = 2</td></tr>
+          <tr><td>Paragraphs</td><td>Blocks of text separated by at least one blank line.</td><td>Two blocks with an empty line between = 2</td></tr>
+          <tr><td>Lines</td><td>Every line, including empty ones.</td><td>Three lines with one empty = 3</td></tr>
+        </tbody>
+      </table></div>
+      <p>Reading time assumes about 238 words per minute and speaking time about 140 words per minute. These are typical averages for adults reading or presenting in English. Your own speed may be quite different, so treat them as rough guides.</p>
+    </section>
+
+    <section class="section" aria-labelledby="limits">
+      <h2 id="limits">Common word and character limits</h2>
+      <p>Limits change, so always check the current rules of the platform or institution. As a guide to what to check:</p>
+      <ul>
+        <li><strong>Essays and assignments</strong> usually state a word count, often with a tolerance such as ±10%. Ask whether the title, references and footnotes are included.</li>
+        <li><strong>Search result snippets.</strong> Google does not publish a fixed limit for titles and meta descriptions. It shortens them to fit the screen, so keep the important words near the start.</li>
+        <li><strong>Forms and applications</strong> often limit <em>characters</em>, not words, and may count a line break as one or two characters.</li>
+      </ul>
+    </section>
+
+    <section class="section" aria-labelledby="problems">
+      <h2 id="problems">Common problems and how to fix them</h2>
+      <details><summary>My count is different from Microsoft Word</summary><p>Word treats some symbols, such as a lone “–” surrounded by spaces, as words, and may skip text in footnotes or text boxes. CleanText counts every space-separated group in the text you paste. Differences of 1–2% are normal between tools.</p></details>
+      <details><summary>The word count is too high after pasting from a PDF</summary><p>PDFs often split words across lines with a hyphen (“infor-⏎mation”), which counts as two words. Run the text through <a href="/clean-pdf-text/">Clean PDF text</a> first, then count it.</p></details>
+      <details><summary>Chinese, Japanese or Thai text shows very few words</summary><p>These languages are written without spaces between words, so a space-based count is not meaningful for them. Use the character count instead, which is how limits for these languages are usually set.</p></details>
+      <details><summary>A form says my text is too long, but the counter says it fits</summary><p>Some forms count a line break as two characters, or count invisible characters copied from Word or web pages. Use <a href="/remove-extra-spaces/">Remove extra spaces</a> with “Remove invisible characters” ticked, and remove blank lines if the form doesn’t need them.</p></details>
+    </section>
+
+    <section class="section" aria-labelledby="example">
+      <h2 id="example">Example</h2>
+      <div class="example">
+        <figure><figcaption>Text</figcaption><pre>Dr. Smith arrived at 9.30 a.m. She was late!
+
+The meeting started anyway.</pre></figure>
+        <figure><figcaption>Counts</figcaption><pre>Words: 13
+Sentences: 3
+Paragraphs: 2
+Lines: 3</pre></figure>
+      </div>
+    </section>
+  </div>
+
+  {{AD_SLOT}}
+
+  {{RELATED}}
+</div>

@@ -1,0 +1,484 @@
+#!/usr/bin/env node
+/**
+ * CleanText static site builder. No dependencies: needs only Node.js 18+.
+ *
+ *   node scripts/build.mjs
+ *
+ * Reads  site.config.json, src/pages/**.html and src/static/**
+ * Writes public/ (the folder you deploy to Cloudflare Pages).
+ *
+ * Each page file starts with a JSON front-matter comment:
+ *   <!--{ "path": "/remove-line-breaks/", "title": "...", "description": "...", ... }-->
+ * and may contain these tokens:
+ *   {{TOOL}}           the text-cleaning tool, using the page's "preset"
+ *   {{COUNTER}}        the live word counter
+ *   {{CONTACT_FORM}}   the contact form (posts to /api/contact, a Pages Function)
+ *   {{AD_SLOT}}        an optional ad area: rendered only when ads.enabled is true
+ *   {{RELATED}}        links to the other tools
+ *   {{SITE_URL}}       the site URL from site.config.json
+ *
+ * Tool registry (navigation, presets, examples): src/tools.mjs
+ */
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync, copyFileSync, existsSync } from "node:fs";
+import { join, dirname, relative } from "node:path";
+import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { TOOLS, PRESETS, SAMPLES } from "../src/tools.mjs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const SRC = join(ROOT, "src");
+const OUT = join(ROOT, "public");
+
+const config = JSON.parse(readFileSync(join(ROOT, "site.config.json"), "utf8"));
+const SITE_URL = String(config.siteUrl || "").replace(/\/+$/, "");
+const SITE_NAME = config.siteName || "CleanText";
+const GSC_TOKEN = config.googleSiteVerification || "";
+const ADS = { enabled: false, ...(config.ads || {}) };
+if (!/^https:\/\/[^/]+$/.test(SITE_URL)) throw new Error(`site.config.json: siteUrl must look like https://your-project.pages.dev (got "${SITE_URL}")`);
+
+// Cache-busting version: changes automatically whenever an asset changes.
+const ASSET_FILES = ["app.js", "clean.js", "export.js", "counter.js", "contact.js", "style.css"];
+const ASSET_VERSION = createHash("sha256")
+  .update(ASSET_FILES.map((f) => readFileSync(join(SRC, "assets", f), "utf8")).join("\0"))
+  .digest("hex").slice(0, 10);
+
+// Also sent as an HTTP header by src/static/_headers; the meta copy keeps the
+// "no network connections" guarantee even if the site is hosted elsewhere.
+// Only the contact page may connect, and only to this site (POST /api/contact).
+const CSP_META = {
+  default: "default-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'",
+  contact: "default-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
+};
+
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/* ---------- Text-cleaner option groups ---------- */
+const GROUPS = {
+  spaces: {
+    title: "Spaces &amp; tabs",
+    body: () => `
+      ${check("extraSpaces", "Remove extra spaces", "Turns repeated spaces between words into one space.")}
+      ${check("trim", "Trim spaces on each line", "Removes spaces and tabs at the start and/or end of every line.", `
+        ${radio("trimMode", "both", "Leading and trailing spaces")}
+        ${radio("trimMode", "start", "Leading spaces only <small>(removes indentation)</small>")}
+        ${radio("trimMode", "end", "Trailing spaces only <small>(keeps indentation)</small>")}`)}
+      ${check("spaceBeforePunct", "Remove space before punctuation", "“word ,” → “word,”. Leave off for French typography.")}
+      <div class="field">
+        <label for="opt-tabs">Tabs</label>
+        <select id="opt-tabs" data-opt="tabs">
+          <option value="keep">Keep tabs</option>
+          <option value="1">Replace each tab with 1 space</option>
+          <option value="2">Replace each tab with 2 spaces</option>
+          <option value="4">Replace each tab with 4 spaces</option>
+          <option value="8">Replace each tab with 8 spaces</option>
+          <option value="remove">Remove tabs</option>
+        </select>
+      </div>`,
+  },
+  lines: {
+    title: "Lines",
+    body: () => `
+      ${check("blankLines", "Remove blank lines", "", `
+        ${radio("blankLineMode", "all", "Remove all blank lines")}
+        ${radio("blankLineMode", "collapse", "Keep one blank line between paragraphs")}`)}
+      ${check("duplicates", "Remove duplicate lines", "Keeps the first copy of each line. Blank lines are not treated as duplicates.", `
+        ${check("dupIgnoreCase", "Ignore upper/lower case")}
+        ${check("dupIgnoreSpaces", "Ignore extra spaces when comparing")}`)}
+      ${check("lineBreaks", "Remove line breaks", "Joins lines with a space.", `
+        ${radio("lineBreakMode", "paragraphs", "Keep paragraphs (blank lines)")}
+        ${radio("lineBreakMode", "all", "Put everything on one line")}
+        ${check("fixHyphens", "Rejoin words split by a hyphen", "“infor-⏎mation” → “information”. May also join real hyphenated words.")}`)}
+      <div class="field">
+        <label for="opt-lineEndings">Line endings <small>(mixed endings are always unified)</small></label>
+        <select id="opt-lineEndings" data-opt="lineEndings">
+          <option value="lf">Standard – Unix, macOS, web (LF)</option>
+          <option value="crlf">Windows (CRLF) for copy and download</option>
+        </select>
+      </div>`,
+  },
+  chars: {
+    title: "Characters",
+    body: () => `
+      ${check("invisible", "Remove invisible characters", "Zero-width spaces, soft hyphens and control codes. Non-breaking spaces become normal spaces.")}
+      ${check("special", "Remove special characters", "Optional. Check the preview before you copy.", `
+        ${radio("specialMode", "symbols", "Symbols &amp; emoji <small>(©, ™, →, $, •, 😀) – keeps punctuation</small>")}
+        ${radio("specialMode", "punctuation", "All punctuation &amp; symbols <small>– keeps only letters, numbers and spaces</small>")}
+        ${radio("specialMode", "custom", "Only characters I choose")}
+        <div class="field" data-show-when="specialMode:symbols,punctuation">
+          <label for="opt-keepChars">Always keep these characters <small>(optional)</small></label>
+          <input type="text" id="opt-keepChars" data-opt="keepChars" placeholder="e.g. '-@" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field" data-show-when="specialMode:custom">
+          <label for="opt-removeChars">Characters to remove <small>(no separators needed)</small></label>
+          <input type="text" id="opt-removeChars" data-opt="removeChars" placeholder="e.g. #*_~" autocomplete="off" spellcheck="false">
+        </div>`)}
+      <p class="note">Letters with accents (é, ñ, ü) and non-Latin scripts are always kept.</p>`,
+  },
+  case: {
+    title: "Letter case",
+    body: () => `
+      <div class="radio-list" role="radiogroup" aria-label="Letter case">
+        ${radio("textCase", "none", "Keep original case")}
+        ${radio("textCase", "upper", "UPPERCASE")}
+        ${radio("textCase", "lower", "lowercase")}
+        ${radio("textCase", "title", "Title Case <small>– acronyms like NASA become Nasa</small>")}
+        ${radio("textCase", "sentence", "Sentence case <small>– names may need re-capitalizing</small>")}
+      </div>`,
+  },
+};
+
+let currentOpts = {};
+function check(key, label, hint = "", children = "") {
+  const id = `opt-${key}`;
+  const on = currentOpts[key] === true || (currentOpts[key] === undefined && key === "dupIgnoreSpaces");
+  return `<div class="opt${children ? " has-children" : ""}">
+        <input type="checkbox" id="${id}" data-opt="${key}"${on ? " checked" : ""}${hint ? ` aria-describedby="${id}-hint"` : ""}>
+        <label for="${id}">${label}</label>${hint ? `\n        <p class="hint" id="${id}-hint">${hint}</p>` : ""}${children ? `\n        <div class="sub" data-parent="${key}">${children}\n        </div>` : ""}
+      </div>`;
+}
+const RADIO_DEFAULTS = { blankLineMode: "all", lineBreakMode: "paragraphs", specialMode: "symbols", textCase: "none", trimMode: "both" };
+function radio(name, value, label) {
+  const sel = (currentOpts[name] ?? RADIO_DEFAULTS[name]) === value;
+  return `<label class="radio"><input type="radio" name="${name}" value="${value}" data-opt="${name}"${sel ? " checked" : ""}> <span>${label}</span></label>`;
+}
+function selectDefaults(html) {
+  // mark <option> matching the preset value as selected
+  return html.replace(/<select id="opt-(\w+)" data-opt="\1">([\s\S]*?)<\/select>/g, (m, key, inner) => {
+    const val = currentOpts[key];
+    if (val === undefined) return m;
+    return m.replace(`<option value="${val}">`, `<option value="${val}" selected>`);
+  });
+}
+
+function renderTool(presetName) {
+  const preset = PRESETS[presetName];
+  if (!preset) throw new Error(`Unknown preset "${presetName}"`);
+  currentOpts = preset.opts;
+  const order = [preset.first, ...Object.keys(GROUPS).filter((g) => g !== preset.first)];
+  const groups = order.map((g) => `
+    <fieldset class="group${g === preset.first ? " group-main" : ""}">
+      <legend>${GROUPS[g].title}</legend>${GROUPS[g].body()}
+    </fieldset>`).join("");
+  return selectDefaults(`
+<section class="tool" id="tool" aria-labelledby="tool-title" data-preset="${presetName}">
+  <h2 id="tool-title" class="visually-hidden">Text cleaner</h2>
+  <div class="tool-grid">
+    <div class="tool-col">
+      <div class="panel">
+        <div class="panel-head">
+          <label for="input" class="panel-label">Your text</label>
+          <div class="panel-tools">
+            <button type="button" class="link-btn" id="sampleBtn">Try an example</button>
+            <button type="button" class="link-btn" id="undoBtn" disabled>Undo</button>
+            <button type="button" class="link-btn" id="clearBtn">Clear all</button>
+          </div>
+        </div>
+        <textarea id="input" spellcheck="false" placeholder="Paste or type your text here…" aria-describedby="inputStats"></textarea>
+        <p class="stats" id="inputStats" aria-live="off">0 words · 0 characters · 0 without spaces · 0 lines · 0 paragraphs</p>
+      </div>
+      <div class="options" aria-label="Cleaning options">${groups}
+      </div>
+      <div class="clean-row">
+        <button type="button" class="btn btn-primary" id="cleanBtn">Clean text</button>
+        <span class="kbd-hint">or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+      </div>
+    </div>
+    <div class="tool-col">
+      <div class="panel panel-output">
+        <div class="panel-head">
+          <label for="output" class="panel-label">Cleaned result</label>
+          <span class="badge" id="previewBadge" hidden>Preview</span>
+        </div>
+        <textarea id="output" spellcheck="false" readonly placeholder="Your cleaned text will appear here. Your original text stays unchanged until you choose to replace it." aria-describedby="outputStats"></textarea>
+        <p class="stats" id="outputStats">0 words · 0 characters · 0 without spaces · 0 lines · 0 paragraphs</p>
+        <div class="actions">
+          <button type="button" class="btn btn-secondary" id="copyBtn" disabled>Copy</button>
+          <div class="download-group" role="group" aria-labelledby="dlLabel">
+            <span class="dl-label" id="dlLabel">Download as</span>
+            <button type="button" class="btn btn-secondary" id="downloadBtn" disabled>TXT</button>
+            <button type="button" class="btn btn-secondary" id="docxBtn" disabled>Word</button>
+            <button type="button" class="btn btn-secondary" id="pdfBtn" disabled>PDF</button>
+          </div>
+          <button type="button" class="btn btn-ghost" id="replaceBtn" disabled title="Put the cleaned text in the input box so you can clean it again">Use as input</button>
+        </div>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+  <pre class="print-area" id="printArea" aria-hidden="true"></pre>
+  <noscript><p class="status status-error">The text cleaner needs JavaScript. Your text would still be processed only in your browser.</p></noscript>
+  <script type="application/json" id="sampleText">${JSON.stringify(SAMPLES[presetName]).replace(/</g, "\\u003c")}</script>
+</section>`);
+}
+
+/* ---------- Word counter ---------- */
+function renderCounter() {
+  const stat = (id, label) => `<div class="stat"><dt>${label}</dt><dd id="${id}">0</dd></div>`;
+  return `
+<section class="tool counter" id="counter" aria-labelledby="counter-title">
+  <h2 id="counter-title" class="visually-hidden">Word counter</h2>
+  <div class="tool-grid">
+    <div class="panel">
+      <div class="panel-head">
+        <label for="counterInput" class="panel-label">Your text</label>
+        <div class="panel-tools">
+          <button type="button" class="link-btn" id="counterSample">Try an example</button>
+          <button type="button" class="link-btn" id="counterCopy" disabled>Copy text</button>
+          <button type="button" class="link-btn" id="counterUndo" disabled>Undo</button>
+          <button type="button" class="link-btn" id="counterClear">Clear</button>
+        </div>
+      </div>
+      <textarea id="counterInput" spellcheck="true" placeholder="Paste or type your text here. The counts update as you type."></textarea>
+      <p class="status" id="counterStatus" role="status" aria-live="polite"></p>
+    </div>
+    <div class="panel">
+      <p class="panel-label" id="countsTitle">Counts</p>
+      <dl class="stat-grid" aria-labelledby="countsTitle">
+        ${stat("cWords", "Words")}${stat("cChars", "Characters")}${stat("cNoSpaces", "Characters without spaces")}
+        ${stat("cSentences", "Sentences")}${stat("cParagraphs", "Paragraphs")}${stat("cLines", "Lines")}
+        ${stat("cReading", "Reading time")}${stat("cSpeaking", "Speaking time")}${stat("cAvg", "Average word length (characters)")}
+      </dl>
+      <div class="top-words">
+        <div class="panel-head">
+          <p class="panel-label" id="topWordsTitle">Most frequent words</p>
+          <label class="radio"><input type="checkbox" id="ignoreCommon" checked> <span>Ignore common English words</span></label>
+        </div>
+        <ol id="topWords" class="top-list" aria-labelledby="topWordsTitle"></ol>
+        <p class="note" id="topWordsEmpty">Type or paste text to see which words you use most.</p>
+      </div>
+    </div>
+  </div>
+  <noscript><p class="status status-error">The word counter needs JavaScript. Your text would still be processed only in your browser.</p></noscript>
+  <script type="application/json" id="sampleText">${JSON.stringify(SAMPLES.counter).replace(/</g, "\\u003c")}</script>
+</section>`;
+}
+
+/* ---------- Contact form ---------- */
+const LIMITS = { name: 100, email: 254, subject: 150, message: 5000 };
+function renderContactForm() {
+  return `
+<form class="contact-form" id="contactForm" action="/api/contact" method="post" novalidate>
+  <div class="form-field">
+    <label for="cf-name">Your name</label>
+    <input type="text" id="cf-name" name="name" autocomplete="name" required maxlength="${LIMITS.name}" aria-describedby="cf-name-err">
+    <p class="field-error" id="cf-name-err" hidden></p>
+  </div>
+  <div class="form-field">
+    <label for="cf-email">Your email address <small>(so we can reply)</small></label>
+    <input type="email" id="cf-email" name="email" autocomplete="email" required maxlength="${LIMITS.email}" inputmode="email" spellcheck="false" aria-describedby="cf-email-err">
+    <p class="field-error" id="cf-email-err" hidden></p>
+  </div>
+  <div class="form-field">
+    <label for="cf-subject">Subject</label>
+    <input type="text" id="cf-subject" name="subject" required maxlength="${LIMITS.subject}" aria-describedby="cf-subject-err">
+    <p class="field-error" id="cf-subject-err" hidden></p>
+  </div>
+  <div class="form-field">
+    <label for="cf-message">Message</label>
+    <textarea id="cf-message" name="message" required maxlength="${LIMITS.message}" rows="8" aria-describedby="cf-message-help cf-message-err"></textarea>
+    <p class="hint" id="cf-message-help"><span id="cf-count">0</span> / ${LIMITS.message.toLocaleString("en")} characters. Please don’t include passwords or confidential text.</p>
+    <p class="field-error" id="cf-message-err" hidden></p>
+  </div>
+  <div class="hp" aria-hidden="true">
+    <label for="cf-website">Leave this field empty</label>
+    <input type="text" id="cf-website" name="website" tabindex="-1" autocomplete="off">
+  </div>
+  <input type="hidden" name="started" id="cf-started" value="">
+  <p class="form-note">By sending this form you agree that your name, email address and message are emailed to the CleanText owner so we can reply. See the <a href="/privacy/#contact">privacy policy</a>.</p>
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary" id="cf-submit">Send message</button>
+  </div>
+  <div class="form-status" id="cf-status" role="status" aria-live="polite" tabindex="-1"></div>
+  <noscript><p class="status status-error">The contact form needs JavaScript to send your message.</p></noscript>
+</form>`;
+}
+
+/* ---------- Optional ad area (off until ads.enabled is true in site.config.json) ---------- */
+function adSlot() {
+  if (!ADS.enabled) return "";
+  // Paste the ad unit provided by your approved ad network inside this element.
+  return `<aside class="ad-slot" aria-label="Advertisement"><p class="ad-label">Advertisement</p></aside>`;
+}
+
+/* ---------- Navigation ---------- */
+function header(path) {
+  const links = TOOLS.filter((t) => t.nav !== false).map((t) => `<li><a href="${t.path}"${t.path === path ? ' aria-current="page"' : ""}>${t.short}</a></li>`).join("");
+  return `<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/"${path === "/" ? ' aria-current="page"' : ""}>${LOGO}<span>CleanText</span></a>
+    <nav aria-label="Tools"><ul class="nav">${links}</ul></nav>
+  </div>
+</header>`;
+}
+const LOGO = `<svg class="logo" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="8" fill="#4338ca"/><path d="M9 11h14M9 16h10M9 21h12" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="24" cy="21" r="2.2" fill="#a5f3fc"/></svg>`;
+
+function footer() {
+  const tools = TOOLS.map((t) => `<li><a href="${t.path}">${t.name}</a></li>`).join("");
+  return `<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <a class="brand" href="/">${LOGO}<span>CleanText</span></a>
+      <p class="footer-note">Free text cleaning that runs entirely in your browser. No account, no installation, no payment.</p>
+    </div>
+    <nav aria-label="All tools"><h2 class="footer-h">Tools</h2><ul class="footer-tools">${tools}</ul></nav>
+    <nav aria-label="About CleanText"><h2 class="footer-h">CleanText</h2><ul>
+      <li><a href="/about/">About</a></li>
+      <li><a href="/contact/">Contact</a></li>
+      <li><a href="/privacy/">Privacy policy</a></li>
+      <li><a href="/terms/">Terms of use</a></li>
+      <li><a href="/affiliate-disclosure/">Advertising &amp; affiliate disclosure</a></li>
+    </ul></nav>
+  </div>
+  <div class="wrap footer-bottom"><p>© ${new Date().getFullYear()} CleanText. Text you clean is processed in your browser and never uploaded.</p></div>
+</footer>`;
+}
+
+function related(path) {
+  const items = TOOLS.filter((t) => t.path !== path).map((t) => `
+    <li><a class="related-card" href="${t.path}"><strong>${t.name}</strong><span>${t.desc}</span></a></li>`).join("");
+  return `<section class="related" aria-labelledby="related-title">
+  <h2 id="related-title">Related text tools</h2>
+  <ul class="related-grid">${items}
+  </ul>
+</section>`;
+}
+
+/* ---------- Structured data ---------- */
+function jsonLd(page, url) {
+  const graph = [];
+  if (page.path === "/") {
+    graph.push({ "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: `${SITE_URL}/`, name: SITE_NAME, inLanguage: "en" });
+  }
+  if (page.tool || page.counter) {
+    graph.push({
+      "@type": "WebApplication",
+      name: page.appName || page.h1 || SITE_NAME,
+      url,
+      description: page.description,
+      applicationCategory: "UtilitiesApplication",
+      operatingSystem: "Any (runs in a web browser)",
+      browserRequirements: "Requires JavaScript",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    });
+  }
+  if (page.path !== "/" && !page.noindex) {
+    graph.push({
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "CleanText", item: `${SITE_URL}/` },
+        { "@type": "ListItem", position: 2, name: page.breadcrumb, item: url },
+      ],
+    });
+  }
+  if (!graph.length) return "";
+  return `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c")}</script>`;
+}
+
+/* ---------- Page template ---------- */
+function layout(page, content) {
+  const url = SITE_URL + (page.path === "/404.html" ? "/" : page.path);
+  const ogImage = `${SITE_URL}/og-image.png`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="${CSP_META[page.csp || "default"]}">
+<title>${esc(page.title)}</title>
+<meta name="description" content="${esc(page.description)}">
+${page.noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${url}">`}
+${GSC_TOKEN && page.path === "/" ? `<meta name="google-site-verification" content="${esc(GSC_TOKEN)}">\n` : ""}<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/style.css?v=${ASSET_VERSION}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="${SITE_NAME}">
+<meta property="og:title" content="${esc(page.ogTitle || page.title)}">
+<meta property="og:description" content="${esc(page.description)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${ogImage}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="CleanText – free online text cleaner">
+<meta name="twitter:card" content="summary_large_image">
+${jsonLd(page, url)}
+${page.tool ? `<script type="module" src="/assets/app.js?v=${ASSET_VERSION}"></script>` : ""}${page.counter ? `<script type="module" src="/assets/counter.js?v=${ASSET_VERSION}"></script>` : ""}${page.contactForm ? `<script type="module" src="/assets/contact.js?v=${ASSET_VERSION}"></script>` : ""}
+</head>
+<body>
+${header(page.path)}
+<main id="main">
+${content}
+</main>
+${footer()}
+</body>
+</html>
+`;
+}
+
+/* ---------- Build ---------- */
+function walk(dir) {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+}
+
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+
+// static files (css, js, images, _headers ...)
+for (const file of walk(join(SRC, "static"))) {
+  const dest = join(OUT, relative(join(SRC, "static"), file));
+  mkdirSync(dirname(dest), { recursive: true });
+  copyFileSync(file, dest);
+}
+mkdirSync(join(OUT, "assets"), { recursive: true });
+for (const f of ASSET_FILES) {
+  let code = readFileSync(join(SRC, "assets", f), "utf8");
+  if (f === "app.js" || f === "counter.js") code = code.replace(/"\.\/(clean|export)\.js\?v=1"/g, `"./$1.js?v=${ASSET_VERSION}"`);
+  writeFileSync(join(OUT, "assets", f), code);
+}
+
+const pages = [];
+for (const file of walk(join(SRC, "pages")).filter((f) => f.endsWith(".html"))) {
+  const raw = readFileSync(file, "utf8");
+  const m = raw.match(/^<!--\s*(\{[\s\S]*?\})\s*-->\s*/);
+  if (!m) throw new Error(`${file}: missing front matter`);
+  const page = JSON.parse(m[1]);
+  let body = raw.slice(m[0].length);
+  page.tool = body.includes("{{TOOL}}");
+  page.counter = body.includes("{{COUNTER}}");
+  page.contactForm = body.includes("{{CONTACT_FORM}}");
+  if (page.contactForm) page.csp = "contact";
+  if (page.tool && !page.preset) throw new Error(`${file}: {{TOOL}} used without "preset"`);
+  body = body
+    .replace("{{TOOL}}", () => renderTool(page.preset))
+    .replace("{{COUNTER}}", () => renderCounter())
+    .replace("{{CONTACT_FORM}}", () => renderContactForm())
+    .replaceAll("{{AD_SLOT}}", () => adSlot())
+    .replace("{{RELATED}}", () => related(page.path))
+    .replaceAll("{{SITE_URL}}", SITE_URL);
+  const html = layout(page, body.trim());
+  const dest = page.path.endsWith(".html") ? join(OUT, page.path) : join(OUT, page.path, "index.html");
+  mkdirSync(dirname(dest), { recursive: true });
+  writeFileSync(dest, html);
+  pages.push(page);
+}
+
+// sitemap.xml and robots.txt
+const urls = pages.filter((p) => !p.noindex).sort((a, b) => a.path.localeCompare(b.path)).map((p) =>
+  `  <url><loc>${SITE_URL}${p.path}</loc>${p.updated ? `<lastmod>${p.updated}</lastmod>` : ""}</url>`).join("\n");
+writeFileSync(join(OUT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+if (ADS.adsTxt) writeFileSync(join(OUT, "ads.txt"), String(ADS.adsTxt).trim() + "\n");
+writeFileSync(join(OUT, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`);
+
+const warnings = [];
+if (SITE_URL.includes("YOUR-PROJECT")) warnings.push("siteUrl is still the placeholder. Set it in site.config.json before deploying.");
+if (ADS.enabled) warnings.push("ads.enabled is true: ad areas are shown. Update the privacy policy, CSP and disclosure page first (docs/MONETIZATION.md).");
+console.log(`Built ${pages.length} pages into ${relative(ROOT, OUT)}/`);
+for (const w of warnings) console.warn(`WARNING: ${w}`);
+if (!existsSync(join(OUT, "404.html"))) console.warn("WARNING: no 404.html generated");

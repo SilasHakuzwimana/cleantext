@@ -1,0 +1,75 @@
+<!--{
+  "path": "/remove-extra-spaces/",
+  "title": "Remove Extra Spaces Online – Fix Double Spaces in Text | CleanText",
+  "description": "Remove extra spaces online: replace double and multiple spaces with one, trim spaces at the start and end of lines, and fix non-breaking spaces. Free and private.",
+  "breadcrumb": "Remove extra spaces",
+  "appName": "Remove extra spaces tool",
+  "preset": "spaces",
+  "updated": "2026-12-19"
+}-->
+<div class="wrap">
+  <section class="hero">
+    <p class="eyebrow">Whitespace cleaner</p>
+    <h1>Remove extra spaces from text</h1>
+    <p class="hero-lead">Replace double and multiple spaces with a single space, trim the start and end of every line and convert hidden non-breaking spaces into normal ones. Paste your text and press <strong>Clean text</strong>.</p>
+    <ul class="trust"><li>Free, no sign-up</li><li>Processed in your browser</li><li>Line breaks kept unless you ask</li></ul>
+  </section>
+
+  {{TOOL}}
+
+  <div class="prose">
+    <section class="section" aria-labelledby="what">
+      <h2 id="what">What this tool removes</h2>
+      <p>The default settings make three safe changes and leave everything else alone:</p>
+      <ul>
+        <li><strong>Repeated spaces between words</strong> become one space. “Total:&nbsp;&nbsp;&nbsp;&nbsp;42” becomes “Total: 42”.</li>
+        <li><strong>Spaces at the start and end of each line</strong> are trimmed. Trailing spaces are invisible but can break spreadsheet lookups, password fields and code.</li>
+        <li><strong>Invisible characters</strong> such as non-breaking spaces (common in text copied from web pages and Word) are turned into ordinary spaces, and zero-width spaces are deleted. Without this step, two words separated by a non-breaking space can look identical to normal text but fail to match in search or <code>VLOOKUP</code>.</li>
+      </ul>
+      <p>Line breaks, paragraphs, punctuation and letters are not changed. If you also want to join lines, use the <a href="/remove-line-breaks/">line break remover</a> or tick <em>Remove line breaks</em> in the options.</p>
+      <div class="example">
+        <figure><figcaption>Before</figcaption><pre>   Quarterly    report:  sales   rose
+ by  12%   in  the    north region.   </pre></figure>
+        <figure><figcaption>After</figcaption><pre>Quarterly report: sales rose
+by 12% in the north region.</pre></figure>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="options">
+      <h2 id="options">Choosing the right space options</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Option</th><th scope="col">What it does</th><th scope="col">Leave it off when…</th></tr></thead>
+        <tbody>
+          <tr><td>Remove extra spaces</td><td>Collapses two or more spaces <em>between</em> words into one. Indentation at the start of a line is kept.</td><td>You are cleaning fixed-width tables that rely on spaces for alignment.</td></tr>
+          <tr><td>Trim start and end of each line</td><td>Deletes all spaces and tabs at the beginning and end of every line.</td><td>Indentation matters, for example in code, YAML or poetry.</td></tr>
+          <tr><td>Remove space before punctuation</td><td>Turns “Hello , world .” into “Hello, world.”</td><td>You write French, which uses a space before “;”, “:”, “!” and “?”.</td></tr>
+          <tr><td>Tabs</td><td>Keeps tabs, replaces each one with 1–8 spaces, or removes them.</td><td>You will paste the text into a spreadsheet: tabs separate the columns.</td></tr>
+          <tr><td>Remove invisible characters</td><td>Deletes zero-width spaces, soft hyphens and control codes; turns non-breaking and thin spaces into normal spaces.</td><td>You deliberately used non-breaking spaces, e.g. to keep “10&nbsp;km” together.</td></tr>
+        </tbody>
+      </table></div>
+      <p>To turn tab-separated text into single-spaced text, set <em>Tabs</em> to “Replace each tab with 1 space” and keep <em>Remove extra spaces</em> on. Tabs are replaced before spaces are collapsed, so several tabs in a row also end up as one space.</p>
+    </section>
+
+    <section class="section" aria-labelledby="why">
+      <h2 id="why">Where extra spaces come from</h2>
+      <ul>
+        <li><strong>Justified text in PDFs.</strong> PDF files stretch the gaps between words to fill each line; copying them often produces several spaces in a row. See <a href="/clean-pdf-text/">how to clean PDF text</a>.</li>
+        <li><strong>Old typing habits.</strong> Two spaces after a full stop was common on typewriters. Most style guides now use one.</li>
+        <li><strong>Web pages and emails.</strong> HTML uses non-breaking spaces (<code>&amp;nbsp;</code>) for layout, which survive copy and paste.</li>
+        <li><strong>Exports from databases and forms</strong> often pad values with trailing spaces to a fixed width.</li>
+      </ul>
+    </section>
+
+    <section class="section faq" aria-labelledby="faq">
+      <h2 id="faq">Questions about removing spaces</h2>
+      <details><summary>Will this remove the spaces between my paragraphs?</summary><p>No. Paragraph breaks are line breaks, not spaces. They stay as they are. To remove empty lines as well, tick <em>Remove blank lines</em>.</p></details>
+      <details><summary>How do I remove all spaces, not just the extra ones?</summary><p>CleanText always keeps one space between words, because removing every space joins all your words together and is rarely what people want. If you do need it, for example to turn “0788 123 456” into “0788123456”, use your editor’s find-and-replace: search for a single space and replace it with nothing.</p></details>
+      <details><summary>Does it work with Chinese or Japanese text?</summary><p>Yes. The full-width ideographic space used in Chinese and Japanese is deliberately left alone, because it is part of normal typography in those languages.</p></details>
+      <details><summary>Is my text uploaded?</summary><p>No. The tool runs in your browser and never sends your text anywhere. See the <a href="/privacy/">privacy policy</a>.</p></details>
+    </section>
+  </div>
+
+  {{AD_SLOT}}
+
+  {{RELATED}}
+</div>

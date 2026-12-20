@@ -1,0 +1,24 @@
+{
+  "name": "cleantext",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CleanText: free, private, browser-based text tools (static site + one Cloudflare Pages Function for the contact form).",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/check.mjs",
+    "check:dev": "node scripts/check.mjs --dev",
+    "e2e": "node tests/e2e/run.mjs",
+    "serve": "node scripts/serve.mjs",
+    "dev": "node scripts/build.mjs && node scripts/serve.mjs --mock-email",
+    "test:all": "node scripts/build.mjs && node --test tests/*.test.mjs && node scripts/check.mjs --dev && node tests/e2e/run.mjs",
+    "smtp:test": "node scripts/smtp-test.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.3.0"
+  },
+  "engines": {
+    "node": ">=18.17"
+  }
+}

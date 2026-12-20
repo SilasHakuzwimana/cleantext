@@ -1,0 +1,84 @@
+<!--{
+  "path": "/clean-pdf-text/",
+  "title": "Clean Text Copied from PDF – Fix Line Breaks & Spacing | CleanText",
+  "description": "Fix text you copied from a PDF: join broken lines, keep paragraphs, rejoin hyphenated words and remove odd spaces and invisible characters. Free and private.",
+  "breadcrumb": "Clean PDF text",
+  "appName": "PDF text cleaner",
+  "preset": "pdf",
+  "updated": "2026-12-19"
+}-->
+<div class="wrap">
+  <section class="hero">
+    <p class="eyebrow">PDF copy-paste fixer</p>
+    <h1>Clean up text copied from a PDF</h1>
+    <p class="hero-lead">Copy the text from your PDF, paste it below and press <strong>Clean text</strong>. CleanText joins lines that were broken mid-sentence, keeps your paragraphs, rejoins hyphenated words and removes stray spaces and invisible characters.</p>
+    <ul class="trust"><li>Paste text, not files</li><li>Paragraphs preserved</li><li>Nothing uploaded</li></ul>
+  </section>
+
+  {{TOOL}}
+
+  <div class="prose">
+    <div class="callout"><p><strong>This tool cleans text, not PDF files.</strong> It does not open, upload or convert PDF files. First select and copy the text in your PDF reader, then paste it here. Scanned PDFs (pictures of pages) contain no selectable text; you need an OCR program for those.</p></div>
+
+    <section class="section" aria-labelledby="why">
+      <h2 id="why">Why PDF text pastes so badly</h2>
+      <p>A PDF describes where each piece of text sits on a page, not how the text flows. When you copy from it, your PDF reader has to guess the structure, and it usually gets some things wrong:</p>
+      <ul>
+        <li><strong>A line break at the end of every visual line</strong>, even in the middle of a sentence.</li>
+        <li><strong>Words split by hyphens</strong> where the original layout broke a long word across two lines.</li>
+        <li><strong>Several spaces between words</strong> from justified text, plus spaces at the end of lines.</li>
+        <li><strong>Invisible characters</strong>: soft hyphens, non-breaking spaces and zero-width spaces that can upset word counts, searches and spell checkers.</li>
+        <li><strong>Page furniture</strong>: page numbers, running headers and footnote markers mixed into the text.</li>
+      </ul>
+      <p>The options selected on this page fix the first four automatically. Page numbers and headers need a quick manual check (see below).</p>
+      <div class="example">
+        <figure><figcaption>Pasted from a PDF</figcaption><pre>The survey was distributed to all
+participants in the first week of
+the study.  Responses were col-
+lected anonymously.
+
+A follow-up interview was held
+with 12 volunteers.</pre></figure>
+        <figure><figcaption>After cleaning</figcaption><pre>The survey was distributed to all participants in the first week of the study. Responses were collected anonymously.
+
+A follow-up interview was held with 12 volunteers.</pre></figure>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="steps">
+      <h2 id="steps">Step by step</h2>
+      <ol class="steps">
+        <li><strong>Copy a section at a time.</strong> In your PDF reader, select one or a few pages of running text and copy it. Smaller pieces are easier to check than a whole document.</li>
+        <li><strong>Paste it into the box above</strong> and press <em>Clean text</em>. The defaults on this page are: remove invisible characters, remove extra spaces, trim lines, remove line breaks while keeping paragraphs, and rejoin hyphenated words.</li>
+        <li><strong>Check the preview.</strong> Look for page numbers or headers that ended up inside sentences, and for compound words that were wrongly joined (“wellknown” instead of “well-known”).</li>
+        <li><strong>Copy the result</strong> into your document, or download it as a TXT, Word or PDF file.</li>
+      </ol>
+    </section>
+
+    <section class="section" aria-labelledby="problems">
+      <h2 id="problems">Fixing common problems</h2>
+      <h3>All paragraphs were merged into one</h3>
+      <p>Some PDFs do not put a blank line between paragraphs when copied, so there is nothing to tell paragraphs apart. Press <em>Undo</em>, add an empty line between paragraphs in the input box (press Enter twice) and clean again. Alternatively, untick <em>Remove line breaks</em> and use only the space options.</p>
+      <h3>Page numbers or headers appear mid-sentence</h3>
+      <p>A page number on its own line, surrounded by blank lines, is treated as a short paragraph and stays separate, so it is easy to spot and delete. If it was not separated by blank lines, it is joined into the sentence. Remove these before cleaning, or search for them afterwards.</p>
+      <h3>Tables and columns are jumbled</h3>
+      <p>Multi-column layouts and tables are often copied in the wrong order, and no text cleaner can reliably reconstruct them. Copy one column at a time, or use the PDF reader’s export feature if it has one.</p>
+      <h3>Strange symbols instead of letters</h3>
+      <p>If ligatures such as “ﬁ” or unreadable symbols appear, the PDF’s font does not include proper text information. Copying from a different PDF reader sometimes helps. CleanText keeps these characters rather than guessing what they should be.</p>
+      <h3>Bullet points</h3>
+      <p>Lists are joined into the surrounding paragraph when there is no blank line between items. Untick <em>Remove line breaks</em> for lists, or tick <em>Remove special characters</em> → <em>Symbols &amp; emoji</em> to drop the • characters.</p>
+    </section>
+
+    <section class="section faq" aria-labelledby="faq">
+      <h2 id="faq">Questions about PDF text</h2>
+      <details><summary>Can I upload a PDF file?</summary><p>No. CleanText works only with text you paste, and it never uploads anything. To get text out of a PDF, open it in a PDF reader or web browser, select the text and copy it.</p></details>
+      <details><summary>Is it safe for confidential documents?</summary><p>The cleaning runs entirely in your browser: the text is not sent to our server or anyone else’s, and it is not stored. Still, follow your organisation’s rules for handling confidential material. Read the <a href="/privacy/">privacy policy</a> for details.</p></details>
+      <details><summary>Does it fix text from Word documents or web pages too?</summary><p>Yes. The same problems (extra spaces, invisible characters, unwanted line breaks) occur in emails and web pages. Try the <a href="/">main text cleaner</a> with all options.</p></details>
+      <details><summary>Why does the hyphen option leave some hyphens?</summary><p>A hyphen is removed only when it is the last character of a line, follows a letter, and the next line starts with a lowercase letter. Hyphens before numbers or capital letters (“COVID-<br>19”, “Jean-<br>Paul”) are kept on purpose.</p></details>
+    </section>
+  </div>
+
+  {{AD_SLOT}}
+
+  {{RELATED}}
+</div>

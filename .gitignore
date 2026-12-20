@@ -1,0 +1,16 @@
+# Dependencies and generated output (Cloudflare rebuilds public/ on every deploy)
+node_modules/
+public/
+.wrangler/
+
+# Secrets: NEVER commit these
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# OS / editor noise
+.DS_Store
+*:Zone.Identifier
+dist/

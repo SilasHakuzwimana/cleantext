@@ -1,0 +1,76 @@
+<!--{
+  "path": "/remove-line-breaks/",
+  "title": "Remove Line Breaks Online – Join Lines, Keep Paragraphs | CleanText",
+  "description": "Remove line breaks from text online. Join lines broken mid-sentence while keeping paragraph breaks, or put everything on one line. Free, private, no sign-up.",
+  "breadcrumb": "Remove line breaks",
+  "appName": "Remove line breaks tool",
+  "preset": "linebreaks",
+  "updated": "2026-12-19"
+}-->
+<div class="wrap">
+  <section class="hero">
+    <p class="eyebrow">Line break remover</p>
+    <h1>Remove line breaks from text</h1>
+    <p class="hero-lead">Join lines that were broken in the middle of sentences, keep the gaps between paragraphs, or merge everything into a single line. Useful for text from PDFs, emails, subtitles and terminal output.</p>
+    <ul class="trust"><li>Paragraphs kept by default</li><li>Processed in your browser</li><li>Undo any step</li></ul>
+  </section>
+
+  {{TOOL}}
+
+  <div class="prose">
+    <section class="section" aria-labelledby="modes">
+      <h2 id="modes">Two ways to remove line breaks</h2>
+      <h3>Keep paragraphs (recommended)</h3>
+      <p>Lines that belong to the same paragraph are joined with a single space. A blank line is treated as the end of a paragraph, so your text keeps its structure. Several blank lines in a row become one.</p>
+      <div class="example">
+        <figure><figcaption>Before</figcaption><pre>The meeting has been moved
+to Thursday at 10:00 because
+the room is unavailable.
+
+Please bring the updated
+budget figures.</pre></figure>
+        <figure><figcaption>After</figcaption><pre>The meeting has been moved to Thursday at 10:00 because the room is unavailable.
+
+Please bring the updated budget figures.</pre></figure>
+      </div>
+      <h3>Put everything on one line</h3>
+      <p>Every line break and blank line is replaced by a space. Choose this when the destination accepts only a single line, such as a spreadsheet cell, a form field, a search box, a meta description or a command-line argument.</p>
+      <div class="example">
+        <figure><figcaption>Before</figcaption><pre>red
+green
+
+blue</pre></figure>
+        <figure><figcaption>After</figcaption><pre>red green blue</pre></figure>
+      </div>
+      <p>Need commas instead of spaces? Join the lines here, then use your editor’s find-and-replace to swap the spaces for commas. If your items already contain spaces, do the replacement on the original line breaks in your editor instead.</p>
+    </section>
+
+    <section class="section" aria-labelledby="hyphens">
+      <h2 id="hyphens">Words split with a hyphen</h2>
+      <p>Books, PDFs and narrow newspaper columns often break long words across two lines: “docu-” at the end of one line and “ment” at the start of the next. With <em>Rejoin words split by a hyphen</em> turned on, CleanText removes the hyphen and joins the halves into “document”.</p>
+      <p>To avoid damaging numbers and names, a word is only rejoined when the line ends with a letter followed by a hyphen <em>and</em> the next line starts with a lowercase letter. It cannot tell a line-break hyphen from a real one, so “well-<br>known” would become “wellknown”. Check the preview if your text has many compound words. This option is off by default on this page.</p>
+    </section>
+
+    <section class="section" aria-labelledby="tips">
+      <h2 id="tips">Tips for better results</h2>
+      <ul>
+        <li><strong>Keep “Remove extra spaces” on.</strong> Joining lines often brings together a trailing space and a leading space; this option tidies them up.</li>
+        <li><strong>No blank lines between paragraphs?</strong> Some sources separate paragraphs only with a line break. In that case “Keep paragraphs” joins everything into one block, because there is nothing to tell paragraphs apart. Add blank lines between paragraphs first, or remove line breaks one paragraph at a time.</li>
+        <li><strong>Lists and headings</strong> will be merged into the surrounding text. Separate them with a blank line before cleaning to keep them on their own lines.</li>
+        <li><strong>Windows or Unix line endings?</strong> Both are recognised. Use <em>Line endings</em> in the options if a program needs a specific format (CRLF for Windows Notepad in older versions, LF for most code tools).</li>
+      </ul>
+    </section>
+
+    <section class="section faq" aria-labelledby="faq">
+      <h2 id="faq">Questions about line breaks</h2>
+      <details><summary>What is the difference between a line break and a paragraph break?</summary><p>A line break ends a line. A paragraph break, in plain text, is usually an empty line: two line breaks in a row. Word processors hide this difference, but plain text keeps it, which is why copied text can have breaks in odd places.</p></details>
+      <details><summary>Why does my copied text have line breaks in the middle of sentences?</summary><p>PDFs, emails sent as plain text and many terminal programs store text as fixed-width lines. When you copy, each visual line ends with a real line break. See <a href="/clean-pdf-text/">cleaning text copied from PDFs</a> for more on this.</p></details>
+      <details><summary>Can I remove only the empty lines and keep the rest?</summary><p>Yes. Untick <em>Remove line breaks</em> and tick <em>Remove blank lines</em> instead.</p></details>
+      <details><summary>What do CR, LF and CRLF mean?</summary><p>They are the invisible characters that end a line. Windows uses CR + LF, while macOS, Linux, Android and most websites use LF alone. Mixing them can make lines appear doubled or merged in some programs. The <em>Line endings</em> option converts all of them to one format.</p></details>
+    </section>
+  </div>
+
+  {{AD_SLOT}}
+
+  {{RELATED}}
+</div>

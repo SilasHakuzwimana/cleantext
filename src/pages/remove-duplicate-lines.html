@@ -1,0 +1,72 @@
+<!--{
+  "path": "/remove-duplicate-lines/",
+  "title": "Remove Duplicate Lines Online – Dedupe a List | CleanText",
+  "description": "Remove duplicate lines from a list online and keep the original order. Optionally ignore upper/lower case and extra spaces. Free, private, works in your browser.",
+  "breadcrumb": "Remove duplicate lines",
+  "appName": "Remove duplicate lines tool",
+  "preset": "duplicates",
+  "updated": "2026-12-19"
+}-->
+<div class="wrap">
+  <section class="hero">
+    <p class="eyebrow">Duplicate line remover</p>
+    <h1>Remove duplicate lines</h1>
+    <p class="hero-lead">Paste a list of emails, names, keywords, URLs or log entries. CleanText keeps the first copy of every line, removes the repeats and leaves the order unchanged. It tells you how many duplicates it found.</p>
+    <ul class="trust"><li>Original order kept</li><li>Case-insensitive option</li><li>Nothing uploaded</li></ul>
+  </section>
+
+  {{TOOL}}
+
+  <div class="prose">
+    <section class="section" aria-labelledby="how">
+      <h2 id="how">How duplicate lines are detected</h2>
+      <p>Each line is compared with the lines above it. If an identical line has already appeared, the new one is removed. The first copy stays in its original position, so the list is <strong>not sorted</strong>.</p>
+      <div class="example">
+        <figure><figcaption>Before</figcaption><pre>kigali
+nairobi
+Kigali
+kampala
+nairobi
+  kampala</pre></figure>
+        <figure><figcaption>After (default settings)</figcaption><pre>kigali
+nairobi
+Kigali
+kampala</pre></figure>
+      </div>
+      <p>In the example, “Kigali” with a capital K is kept because, by default, upper and lower case count as different. “&nbsp;&nbsp;kampala” with leading spaces is removed because <em>Ignore extra spaces when comparing</em> is on.</p>
+    </section>
+
+    <section class="section" aria-labelledby="options">
+      <h2 id="options">Matching options</h2>
+      <ul>
+        <li><strong>Ignore upper/lower case:</strong> “Apple”, “apple” and “APPLE” count as the same line. The first spelling is the one kept. Turn this on for email addresses, which are not case-sensitive in practice.</li>
+        <li><strong>Ignore extra spaces when comparing:</strong> spaces at the start and end of a line are ignored, and runs of spaces inside the line count as one. The kept line is not changed. To tidy it as well, tick <em>Trim start and end of each line</em>.</li>
+        <li><strong>Blank lines are never treated as duplicates,</strong> so paragraphs separated by empty lines keep their spacing. Tick <em>Remove blank lines</em> if you want an unbroken list.</li>
+      </ul>
+      <div class="callout"><p><strong>Accents count.</strong> “resume” and “résumé” are different lines, and so are words in different alphabets that look alike. CleanText never strips accents to make lines match.</p></div>
+    </section>
+
+    <section class="section" aria-labelledby="uses">
+      <h2 id="uses">Common uses</h2>
+      <div class="cards">
+        <div class="card"><h3>Mailing lists</h3><p>Merge sign-up exports from several forms and remove repeated addresses before importing them into your email tool.</p></div>
+        <div class="card"><h3>Keyword and tag lists</h3><p>Combine keyword research from several sources, then remove the overlap with case-insensitive matching.</p></div>
+        <div class="card"><h3>Spreadsheet columns</h3><p>Copy a column from Excel or Google Sheets, dedupe it here and paste it back. Each cell is one line.</p></div>
+        <div class="card"><h3>Logs and code</h3><p>Reduce repeated log messages or import statements to one of each while keeping the order they first appeared.</p></div>
+      </div>
+      <p>For spreadsheets with several columns, each row is copied as one line with tabs between the cells, so a row is only removed when <em>every</em> cell matches an earlier row. Keep <em>Tabs</em> set to “Keep tabs” so the columns survive when you paste back.</p>
+    </section>
+
+    <section class="section faq" aria-labelledby="faq">
+      <h2 id="faq">Questions about duplicate lines</h2>
+      <details><summary>Does it sort my list?</summary><p>No. The order is kept exactly as you pasted it, minus the repeats. If you need a sorted list, sort it in a spreadsheet afterwards.</p></details>
+      <details><summary>Can I keep only the lines that appear once?</summary><p>Not yet. This tool keeps one copy of each line. Removing every copy of a repeated line is on our list of future features.</p></details>
+      <details><summary>How many lines can it handle?</summary><p>Hundreds of thousands. The comparison uses a fast lookup table, so 100,000 lines take a fraction of a second on a typical laptop. Very large lists may take longer on older phones.</p></details>
+      <details><summary>Why weren’t two lines that look the same removed?</summary><p>They probably differ in a way you cannot see: a trailing tab, a non-breaking space or a zero-width character. Tick <em>Remove invisible characters</em> and <em>Ignore extra spaces when comparing</em>, then clean again.</p></details>
+    </section>
+  </div>
+
+  {{AD_SLOT}}
+
+  {{RELATED}}
+</div>

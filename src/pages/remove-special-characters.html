@@ -1,0 +1,81 @@
+<!--{
+  "path": "/remove-special-characters/",
+  "title": "Remove Special Characters Online – Symbols & Emoji | CleanText",
+  "description": "Remove special characters from text online: symbols and emoji, all punctuation, or only the characters you choose. Accented letters and other alphabets are kept.",
+  "breadcrumb": "Remove special characters",
+  "appName": "Remove special characters tool",
+  "preset": "special",
+  "updated": "2026-12-19"
+}-->
+<div class="wrap">
+  <section class="hero">
+    <p class="eyebrow">Special character remover</p>
+    <h1>Remove special characters from text</h1>
+    <p class="hero-lead">Strip symbols such as ©, ™, →, • and emoji, remove all punctuation, or delete only the characters you list. Letters with accents and non-Latin alphabets are never removed.</p>
+    <ul class="trust"><li>Three removal levels</li><li>Keep list for characters you need</li><li>Processed in your browser</li></ul>
+  </section>
+
+  {{TOOL}}
+
+  <div class="prose">
+    <section class="section" aria-labelledby="levels">
+      <h2 id="levels">Pick how much to remove</h2>
+      <p>“Special characters” means different things to different people, so CleanText offers three levels. Start with the gentlest one that solves your problem.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Mode</th><th scope="col">Removes</th><th scope="col">Keeps</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Symbols &amp; emoji</strong></td><td>Emoji (including skin tones, flags and family emoji), currency signs, maths and arrow symbols, ©, ®, ™, ★, bullets (•)</td><td>Letters, numbers, spaces and punctuation such as . , ; : ! ? ' " ( ) - — …</td></tr>
+          <tr><td><strong>All punctuation &amp; symbols</strong></td><td>Everything in the first mode, plus all punctuation, brackets, quotes, hyphens, slashes and @ signs</td><td>Letters (any alphabet, with accents), numbers and whitespace</td></tr>
+          <tr><td><strong>Only characters I choose</strong></td><td>Exactly the characters you type, e.g. <code>#*_~</code></td><td>Everything else</td></tr>
+        </tbody>
+      </table></div>
+      <div class="example">
+        <figure><figcaption>Before</figcaption><pre>★ New™ café menu → 20% off! 🎉
+Email: hello@example.com</pre></figure>
+        <figure><figcaption>Symbols &amp; emoji removed</figcaption><pre>New café menu 20% off!
+Email: hello@example.com</pre></figure>
+      </div>
+      <p>Note that % is classified as punctuation, not a symbol, so it stays in the first mode. In “All punctuation &amp; symbols” mode the second line would become “Email helloexamplecom”, which shows why the gentler mode is the default.</p>
+    </section>
+
+    <section class="section" aria-labelledby="keep">
+      <h2 id="keep">Protecting characters you need</h2>
+      <p>Use <em>Always keep these characters</em> to make exceptions. Type the characters one after another, with no spaces or commas between them. Some useful combinations:</p>
+      <ul>
+        <li><code>'-</code> keeps apostrophes and hyphens, so “don’t” and “well-known” survive punctuation removal. Typographic apostrophes (’) are a different character from straight ones ('): add both if your text mixes them.</li>
+        <li><code>@.</code> keeps email addresses readable.</li>
+        <li><code>$€£</code> keeps prices when removing symbols.</li>
+        <li><code>#</code> keeps hashtags.</li>
+      </ul>
+    </section>
+
+    <section class="section" aria-labelledby="unicode">
+      <h2 id="unicode">What is never removed</h2>
+      <p>Many simple tools define “special characters” as anything outside A–Z and 0–9. That deletes the é in “café”, every letter of Russian, Greek, Arabic or Chinese text, and the vowel signs of Hindi and other Indian scripts. CleanText uses Unicode character categories instead, so it keeps:</p>
+      <ul>
+        <li>letters from every alphabet, including accented and decomposed letters (an “e” followed by a combining accent stays “é”);</li>
+        <li>combining marks used by scripts such as Devanagari, Thai and Arabic;</li>
+        <li>digits from every numbering system;</li>
+        <li>zero-width joiners and non-joiners, which Persian and Indic scripts need to display correctly;</li>
+        <li>spaces, tabs and line breaks (use the <a href="/remove-extra-spaces/">space tools</a> for those).</li>
+      </ul>
+    </section>
+
+    <section class="section" aria-labelledby="invisible">
+      <h2 id="invisible">Invisible characters</h2>
+      <p>Sometimes the “special characters” causing trouble cannot be seen at all: zero-width spaces that break searches, soft hyphens that appear when you paste into another program, or byte-order marks at the start of a file. <em>Remove invisible characters</em> deletes these and converts non-breaking and other unusual spaces to normal spaces. It is safe to leave on for almost any text.</p>
+    </section>
+
+    <section class="section faq" aria-labelledby="faq">
+      <h2 id="faq">Questions about special characters</h2>
+      <details><summary>Why are there double spaces after removing symbols?</summary><p>Removing “→” from “A → B” leaves two spaces. Keep <em>Remove extra spaces</em> on (it is selected on this page) and they are collapsed automatically.</p></details>
+      <details><summary>Can I remove accents but keep the letters (é → e)?</summary><p>Not at the moment. Removing accents changes spelling in many languages, so it would need its own clearly labelled option. It is on the list of possible future features.</p></details>
+      <details><summary>Will it remove line breaks?</summary><p>No. Line breaks are whitespace, not special characters. Use the <a href="/remove-line-breaks/">line break remover</a> for that.</p></details>
+      <details><summary>How do I make a URL slug or file name?</summary><p>Choose <em>All punctuation &amp; symbols</em>, select <em>lowercase</em> under Letter case and keep <em>Remove extra spaces</em> on. Then replace the spaces with hyphens in your editor.</p></details>
+    </section>
+  </div>
+
+  {{AD_SLOT}}
+
+  {{RELATED}}
+</div>

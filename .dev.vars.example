@@ -1,0 +1,18 @@
+# Local secrets for testing the contact form with `node scripts/serve.mjs`
+# or `npx wrangler pages dev public`.
+#   1. Copy this file to .dev.vars  (it is in .gitignore, never commit it)
+#   2. Fill in real values
+# In production, set the same names in Cloudflare:
+#   Workers & Pages → your project → Settings → Variables and Secrets
+# and click "Encrypt" for SMTP_PASSWORD.
+
+CONTACT_EMAIL=you@gmail.com
+CONTACT_TRANSPORT=smtp
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=you@gmail.com
+SMTP_PASSWORD=
+
+# Only for CONTACT_TRANSPORT=apps-script (see DEPLOYMENT.md, section 6B)
+# APPS_SCRIPT_URL=https://script.google.com/macros/s/XXXXXXXX/exec
+# APPS_SCRIPT_SECRET=a-long-random-string-of-at-least-24-characters
